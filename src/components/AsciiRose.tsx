@@ -38,16 +38,68 @@ const hsl = (h: number, s: number, l: number) =>
     Math.min(100, s),
   )}% ${Math.round(Math.min(100, Math.max(0, l)))}%)`;
 
-const buildRamp = (stops: [number, number, number][]): string[][] =>
+const buildRamp = (
+  stops: [number, number, number][],
+  hueShift = 0,
+  lightShift = 0,
+): string[][] =>
   stops.map(([h, s, l]) =>
     Array.from({ length: VARIANTS }, (_, v) => {
       const t = v - (VARIANTS - 1) / 2;
-      return hsl(h + t * 9, s + t * 3, l + t * 4.5);
+      return hsl(
+        h + hueShift + t * 9,
+        s + t * 3,
+        l + lightShift + t * 4.5,
+      );
     }),
   );
 
-const PETAL_COLORS = buildRamp(PETAL_STOPS);
+/** bouquets run from pink (negative shift) to red (positive shift) */
+const FLOWER_TONES: [number, number][] = [
+  [-26, -2],
+  [-13, 0],
+  [0, 1],
+  [7, -1],
+  [13, -2],
+];
+
+const PETAL_COLORS = FLOWER_TONES.map(([hue, light]) =>
+  buildRamp(PETAL_STOPS, hue, light),
+);
 const LEAF_COLORS = buildRamp(LEAF_STOPS);
+
+interface BloomSpec {
+  dx: number;
+  dy: number;
+  scale: number;
+  flip: number;
+  tone: number;
+  /** depth bias: higher sits in front of the other blooms */
+  bias: number;
+}
+
+const BLOOMS_WIDE: BloomSpec[] = [
+  { dx: 0, dy: -0.07, scale: 1, flip: 1, tone: 2, bias: 0.1 },
+  { dx: -0.17, dy: -0.005, scale: 0.9, flip: -1, tone: 1, bias: 0.05 },
+  { dx: 0.17, dy: -0.005, scale: 0.9, flip: -1, tone: 3, bias: 0.05 },
+  { dx: -0.315, dy: 0.075, scale: 0.78, flip: 1, tone: 0, bias: 0.22 },
+  { dx: 0.315, dy: 0.075, scale: 0.78, flip: 1, tone: 4, bias: 0.22 },
+];
+
+const BLOOMS_NARROW: BloomSpec[] = [
+  { dx: 0, dy: -0.05, scale: 1, flip: 1, tone: 2, bias: 0.08 },
+  { dx: -0.22, dy: 0.03, scale: 0.86, flip: -1, tone: 0, bias: 0.2 },
+  { dx: 0.22, dy: 0.03, scale: 0.86, flip: -1, tone: 4, bias: 0.2 },
+];
+
+interface Bloom {
+  x: number;
+  y: number;
+  scale: number;
+  flip: number;
+  tone: number;
+  bias: number;
+}
 
 const HEART_COLORS = ["#ff2f86", "#ff6aac", "#ffd6e6", "#ff0f6b", "#ff9ec8"];
 const DUST_COLORS = ["#ff9ec8", "#ffffff", "#ffd6e6", "#c9a6ff", "#ff6aac"];
@@ -128,8 +180,23 @@ const AsciiRose = ({ className }: AsciiRoseProps) => {
     let matCount = new Uint16Array(0);
     let depthBuf = new Float32Array(0);
     let edgeBuf = new Uint8Array(0);
+    let toneBuf = new Uint8Array(0);
     let buckets = new Int32Array(0);
     const bucketCount = new Int32Array(18);
+
+    let blooms: Bloom[] = [];
+
+    const layoutBlooms = () => {
+      const spec = width >= 720 ? BLOOMS_WIDE : BLOOMS_NARROW;
+      blooms = spec.map((s) => ({
+        x: width * (0.5 + s.dx),
+        y: height * (0.5 + s.dy),
+        scale: s.scale,
+        flip: s.flip,
+        tone: s.tone,
+        bias: s.bias,
+      }));
+    };
 
     const dust: Dust[] = [];
 
@@ -174,8 +241,10 @@ const AsciiRose = ({ className }: AsciiRoseProps) => {
       matCount = new Uint16Array(cells * 3);
       depthBuf = new Float32Array(cells);
       edgeBuf = new Uint8Array(cells);
+      toneBuf = new Uint8Array(cells);
       buckets = new Int32Array(18 * cells);
 
+      layoutBlooms();
       buildDust();
     };
 
@@ -295,12 +364,10 @@ const AsciiRose = ({ className }: AsciiRoseProps) => {
         count: pointCount,
       } = cloud;
 
-      const scale = Math.min(
-        (width * 0.62) / (2 * maxRadius),
-        (height * 0.7) / (2 * maxHeight),
+      const baseScale = Math.min(
+        (width * (blooms.length > 3 ? 0.32 : 0.44)) / (2 * maxRadius),
+        (height * 0.72) / (2 * maxHeight),
       );
-      const centerX = width * 0.5;
-      const centerY = height * 0.55;
       const focal = 3.4;
       const spread = 0.3;
 
@@ -334,6 +401,7 @@ const AsciiRose = ({ className }: AsciiRoseProps) => {
       matCount.fill(0);
       depthBuf.fill(-1e9);
       edgeBuf.fill(0);
+      toneBuf.fill(0);
 
       const totalCells = cols * rows;
 
@@ -353,12 +421,8 @@ const AsciiRose = ({ className }: AsciiRoseProps) => {
         const yr = x1 * sinRoll + y2 * cosRoll;
 
         const persp = focal / (focal - z2 * spread);
-        const sx = centerX + xr * scale * persp;
-        if (sx < 0 || sx >= width) continue;
-        const sy = centerY - yr * scale * persp;
-        if (sy < 0 || sy >= height) continue;
-
-        const cell = ((sy / cellH) | 0) * cols + ((sx / cellW) | 0);
+        const ax = xr * persp * baseScale;
+        const ay = yr * persp * baseScale;
 
         const nx0 = nrm[i3];
         const ny0 = nrm[i3 + 1];
@@ -378,21 +442,36 @@ const AsciiRose = ({ className }: AsciiRoseProps) => {
           Math.max(0, (0.58 * light * 1.06 + 0.42 * depth) * tone[i] * 1.26),
         );
 
-        // z-buffer: only the frontmost surface slab of a cell survives, so the
-        // stem/leaves can never bleed through the petals
-        const cellZ = depthBuf[cell];
-        if (z2 > cellZ + Z_TOL) {
-          depthBuf[cell] = z2;
-          count[cell] = 1;
-          shade[cell] = value;
-          matCount[cell * 3] = 0;
-          matCount[cell * 3 + 1] = 0;
-          matCount[cell * 3 + 2] = 0;
-          matCount[cell * 3 + mat[i]] = 1;
-        } else if (z2 >= cellZ - Z_TOL) {
-          count[cell]++;
-          shade[cell] += value;
-          matCount[cell * 3 + mat[i]]++;
+        const m = mat[i];
+
+        for (let f = 0; f < blooms.length; f++) {
+          const b = blooms[f];
+          const sx = b.x + ax * b.scale * b.flip;
+          if (sx < 0 || sx >= width) continue;
+          const sy = b.y - ay * b.scale;
+          if (sy < 0 || sy >= height) continue;
+
+          const cell = ((sy / cellH) | 0) * cols + ((sx / cellW) | 0);
+
+          // z-buffer: only the frontmost surface slab of a cell survives, so
+          // the stem/leaves can never bleed through the petals and the blooms
+          // layer in a fixed order around the bouquet center
+          const bz = z2 + b.bias;
+          const cellZ = depthBuf[cell];
+          if (bz > cellZ + Z_TOL) {
+            depthBuf[cell] = bz;
+            count[cell] = 1;
+            shade[cell] = value;
+            toneBuf[cell] = b.tone;
+            matCount[cell * 3] = 0;
+            matCount[cell * 3 + 1] = 0;
+            matCount[cell * 3 + 2] = 0;
+            matCount[cell * 3 + m] = 1;
+          } else if (bz >= cellZ - Z_TOL) {
+            count[cell]++;
+            shade[cell] += value;
+            matCount[cell * 3 + m]++;
+          }
         }
       }
 
@@ -432,6 +511,7 @@ const AsciiRose = ({ className }: AsciiRoseProps) => {
             count[cell] = 1;
             shade[cell] = sum / filledNeighbours;
             depthBuf[cell] = depthBuf[source];
+            toneBuf[cell] = toneBuf[source];
             const m0 = matCount[source * 3];
             const m1 = matCount[source * 3 + 1];
             const m2 = matCount[source * 3 + 2];
@@ -494,17 +574,15 @@ const AsciiRose = ({ className }: AsciiRoseProps) => {
         const total = bucketCount[key];
         if (total === 0) return;
         const level = key % 9;
-        const levelRamp = (key < 9 ? PETAL_COLORS : LEAF_COLORS)[level];
+        const petal = key < 9;
         const base = key * totalCells;
-        let variant = -1;
         for (let b = 0; b < total; b++) {
           const cell = buckets[base + b];
           const c = cell % cols;
           const v = (cell * 7 + c * 3 + level) % VARIANTS;
-          if (v !== variant) {
-            variant = v;
-            ctx.fillStyle = levelRamp[v];
-          }
+          ctx.fillStyle = petal
+            ? PETAL_COLORS[toneBuf[cell]][level][v]
+            : LEAF_COLORS[level][v];
           ctx.fillText(RAMP[level], c * cellW, ((cell / cols) | 0) * cellH);
         }
       };
