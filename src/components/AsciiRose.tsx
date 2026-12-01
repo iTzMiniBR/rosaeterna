@@ -52,7 +52,7 @@ const BASE_PITCH = 0.44;
 const Z_TOL = 0.1;
 const EDGE_JUMP = 0.08;
 const OUTLINE_COLOR = "#000000";
-const OUTLINE_SCALE = 0.42;
+const OUTLINE_SCALE = 0.26;
 
 interface Heart {
   x: number;
