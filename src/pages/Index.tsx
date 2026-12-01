@@ -1,6 +1,6 @@
 import AsciiRose from "@/components/AsciiRose";
 import PixelText from "@/components/PixelText";
-import { VineDivider, VineSprig } from "@/components/VineOrnament";
+import { PixelDivider, PixelSprig } from "@/components/PixelVine";
 
 const DRIFT = [
   { char: "+", left: "8%", top: "72%", delay: "0s", duration: "22s", size: "text-xl" },
@@ -51,27 +51,23 @@ const Index = () => {
         }}
       />
 
-      {/* corner vines, framing the whole page */}
-      <VineSprig
-        delay={900}
-        className="pointer-events-none absolute left-1 top-0 w-7 rotate-[128deg] text-[#ff9ec8]/35 sm:w-9 md:w-10"
-      />
-      <VineSprig
-        delay={1050}
-        className="pointer-events-none absolute bottom-0 right-1 w-7 rotate-[-52deg] text-[#c9a7ff]/35 sm:w-9 md:w-10"
-      />
+      {/* pixel vines framing the corners */}
+      <div className="pointer-events-none absolute left-2 top-1 opacity-40 [--px:1.6px] sm:[--px:2px] md:[--px:2.3px]">
+        <PixelSprig color="#ff9ec8" className="rotate-[132deg]" delay={700} />
+      </div>
+      <div className="pointer-events-none absolute bottom-1 right-2 opacity-40 [--px:1.6px] sm:[--px:2px] md:[--px:2.3px]">
+        <PixelSprig color="#c9a7ff" className="rotate-[-48deg]" delay={820} />
+      </div>
 
       {/* title — top right */}
-      <header className="pointer-events-none absolute right-3 top-4 flex flex-col items-end gap-2 text-right sm:right-7 sm:top-6 sm:gap-2.5 md:right-12 md:top-10 md:gap-3">
-        <VineDivider delay={120} className="w-28 text-[#ff9ec8]/55 sm:w-36 md:w-48" />
-
-        <span className="animate-pixel-in font-mono text-[7px] uppercase tracking-[0.42em] text-[#ffd7ea]/70 sm:text-[8px] md:text-[9px]">
-          oferenda em pixels
-        </span>
+      <header className="pointer-events-none absolute right-3 top-5 flex flex-col items-end gap-3 text-right sm:right-7 sm:top-7 md:right-12 md:top-10 md:gap-4">
+        <div className="opacity-70 [--px:1.7px] sm:[--px:2.1px] md:[--px:2.6px]">
+          <PixelDivider color="#ff9ec8" delay={120} />
+        </div>
 
         <div
           className="animate-pixel-in [--px:1.9px] sm:[--px:2.3px] md:[--px:2.8px] lg:[--px:3.4px]"
-          style={{ animationDelay: "180ms" }}
+          style={{ animationDelay: "140ms" }}
         >
           <PixelText
             align="right"
@@ -83,19 +79,16 @@ const Index = () => {
           />
         </div>
 
-        <VineDivider delay={520} className="w-32 text-[#ff9ec8]/75 sm:w-40 md:w-52" />
-
-        <p
-          className="animate-pixel-in max-w-[9.5rem] font-mono text-[7px] uppercase leading-[1.9] tracking-[0.28em] text-[#ffd7ea]/50 sm:max-w-[11rem] sm:text-[8px] md:max-w-[13rem] md:text-[9px]"
-          style={{ animationDelay: "340ms" }}
-        >
-          cada pétala, um caractere
-        </p>
+        <div className="opacity-90 [--px:1.9px] sm:[--px:2.4px] md:[--px:3px]">
+          <PixelDivider color="#ff9ec8" delay={320} />
+        </div>
       </header>
 
       {/* verse — bottom left */}
-      <footer className="pointer-events-none absolute bottom-5 left-3 flex flex-col gap-2.5 sm:bottom-8 sm:left-7 md:bottom-10 md:left-12 md:gap-3">
-        <VineDivider delay={700} className="w-28 text-[#ff9ec8]/70 sm:w-36 md:w-48" />
+      <footer className="pointer-events-none absolute bottom-5 left-3 flex flex-col gap-3 sm:bottom-8 sm:left-7 md:bottom-10 md:left-12 md:gap-4">
+        <div className="opacity-90 [--px:1.7px] sm:[--px:2.1px] md:[--px:2.6px]">
+          <PixelDivider color="#ff9ec8" delay={460} />
+        </div>
 
         <div
           className="animate-pixel-in [--px:1.7px] sm:[--px:2px] md:[--px:2.4px] lg:[--px:3px]"
@@ -112,13 +105,6 @@ const Index = () => {
             glow="rgba(255, 70, 150, 0.4)"
           />
         </div>
-
-        <span
-          className="animate-pixel-in font-mono text-[7px] uppercase tracking-[0.32em] text-[#ffd7ea]/55 sm:text-[8px] md:text-[9px]"
-          style={{ animationDelay: "600ms" }}
-        >
-          · toque para semear ·
-        </span>
       </footer>
     </main>
   );
