@@ -171,6 +171,69 @@ const AsciiRose = ({ className }: AsciiRoseProps) => {
     const cloud = buildRose();
     const heart = buildHeartSprite();
 
+    // per-petal wind phase/amplitude, derived deterministically from group id so
+    // every petal (and leaf) swings on its own rhythm
+    const GROUP_COUNT = 64;
+    const groupPhase = new Float32Array(GROUP_COUNT);
+    const groupAmp = new Float32Array(GROUP_COUNT);
+    for (let g = 0; g < GROUP_COUNT; g++) {
+      const f1 = Math.sin(g * 12.9898 + 1.7) * 43758.5453;
+      const f2 = Math.sin(g * 78.233 + 4.1) * 12345.6789;
+      groupPhase[g] = (f1 - Math.floor(f1)) * Math.PI * 2;
+      groupAmp[g] = 0.5 + (f2 - Math.floor(f2)) * 0.9;
+    }
+
+    // hearts are pre-rendered once per color: drawing a cached sprite keeps the
+    // burst smooth instead of rebuilding 40 glyphs and a gradient every frame
+    const HEART_SPRITE = 128;
+    const HEART_UNIT = 13;
+    const heartSprites = new Map<string, HTMLCanvasElement>();
+
+    const heartSprite = (color: string) => {
+      const cached = heartSprites.get(color);
+      if (cached) return cached;
+
+      const sprite = document.createElement("canvas");
+      sprite.width = HEART_SPRITE;
+      sprite.height = HEART_SPRITE;
+      const g = sprite.getContext("2d");
+      if (g) {
+        const mid = HEART_SPRITE / 2;
+        const glow = g.createRadialGradient(
+          mid,
+          mid,
+          0,
+          mid,
+          mid,
+          HEART_SPRITE * 0.5,
+        );
+        glow.addColorStop(0, "rgba(255, 150, 200, 0.3)");
+        glow.addColorStop(0.55, "rgba(255, 150, 200, 0.08)");
+        glow.addColorStop(1, "rgba(255, 150, 200, 0)");
+        g.fillStyle = glow;
+        g.fillRect(0, 0, HEART_SPRITE, HEART_SPRITE);
+
+        g.font = `600 ${(HEART_UNIT / 0.62).toFixed(1)}px ${FONT}`;
+        g.textAlign = "center";
+        g.textBaseline = "middle";
+        g.fillStyle = color;
+        for (let r = 0; r < heart.rows; r++) {
+          for (let c = 0; c < heart.cols; c++) {
+            const glyph = heart.chars[r * heart.cols + c];
+            if (!glyph) continue;
+            g.fillText(
+              glyph,
+              mid + (c - heart.cols / 2 + 0.5) * HEART_UNIT,
+              mid + (r - heart.rows / 2 + 0.5) * HEART_UNIT,
+            );
+          }
+        }
+      }
+
+      heartSprites.set(color, sprite);
+      return sprite;
+    };
+
     let width = 0;
     let height = 0;
     let cellW = 12;
@@ -445,6 +508,7 @@ const AsciiRose = ({ className }: AsciiRoseProps) => {
         nrm,
         tone,
         mat,
+        group,
         maxRadius,
         maxHeight,
         count: pointCount,
@@ -547,18 +611,18 @@ const AsciiRose = ({ className }: AsciiRoseProps) => {
         let sx = centerX + xr * scale * persp;
         let sy = centerY - yr * scale * persp;
 
-        // constant wind: petals (0) and leaves (2) breathe, outer parts drift
-        // furthest so the silhouette wobbles while the core stays put
+        // constant wind: every petal (0) and leaf (2) swings on its own phase,
+        // softly, so the flower breathes like it is standing in a breeze
         const windMat = mat[i];
         if (windMat !== 1) {
-          const gust = elapsed * WIND_SPEED;
-          const wave = Math.sin(gust + py * 2.3 + px * 1.5);
-          const wave2 = Math.cos(gust * 0.82 + py * 1.6 - pz * 2.1);
+          const g = group[i];
+          const phase = groupPhase[g];
           const reach =
-            0.3 + 0.85 * Math.min(1.15, Math.sqrt(px * px + pz * pz));
-          const amp = cellW * (windMat === 2 ? WIND_LEAF : WIND_PETAL) * reach;
-          sx += wave * amp;
-          sy += wave2 * amp * 0.65;
+            0.32 + 0.8 * Math.min(1.1, Math.sqrt(px * px + pz * pz));
+          const amp =
+            cellW * (windMat === 2 ? WIND_LEAF : WIND_PETAL) * groupAmp[g] * reach;
+          sx += Math.sin(elapsed * WIND_SPEED + phase) * amp;
+          sy += Math.cos(elapsed * WIND_SPEED * 0.78 + phase * 1.4) * amp * 0.6;
         }
 
         // petals and leaves also ride a decaying radial ripple after a click
@@ -826,27 +890,19 @@ const AsciiRose = ({ className }: AsciiRoseProps) => {
           0,
           1 - toEdge / (Math.min(width, height) * 0.34),
         );
-        const unit = fh.size * 0.62;
+        const drawn = (HEART_SPRITE * fh.size * 0.62) / HEART_UNIT;
 
         ctx.save();
         ctx.globalAlpha = fh.alpha * (0.08 + 0.92 * edge);
         ctx.translate(fh.x, fh.y);
         ctx.rotate(fh.rot);
-        ctx.font = `600 ${fh.size.toFixed(1)}px ${FONT}`;
-        ctx.fillStyle = fh.color;
-
-        for (let r = 0; r < heart.rows; r++) {
-          for (let c = 0; c < heart.cols; c++) {
-            const glyph = heart.chars[r * heart.cols + c];
-            if (!glyph) continue;
-            ctx.fillText(
-              glyph,
-              (c - heart.cols / 2 + 0.5) * unit,
-              (r - heart.rows / 2 + 0.5) * unit,
-            );
-          }
-        }
-
+        ctx.drawImage(
+          heartSprite(fh.color),
+          -drawn / 2,
+          -drawn / 2,
+          drawn,
+          drawn,
+        );
         ctx.restore();
       }
       ctx.textAlign = "left";
@@ -873,40 +929,21 @@ const AsciiRose = ({ className }: AsciiRoseProps) => {
           p < 0.12 ? p / 0.12 : Math.pow(1 - (p - 0.12) / 0.88, 1.35);
         const grow = 0.62 + 0.45 * Math.pow(Math.min(1, p * 4), 0.65);
         const size = h.size * grow;
-        // square cell so the 7x7 sprite keeps its proportions instead of
-        // being stretched vertically
+        // square cell so the 7x7 heart keeps its proportions
         const unit = size * 0.62;
+        const drawn = (HEART_SPRITE * unit) / HEART_UNIT;
 
         ctx.save();
         ctx.globalAlpha = Math.max(0, Math.min(1, fade)) * 0.96;
         ctx.translate(h.x, h.y);
         ctx.rotate(h.rot);
-
-        const glow = ctx.createRadialGradient(0, 0, 0, 0, 0, size * 2.4);
-        glow.addColorStop(0, "rgba(255, 160, 200, 0.22)");
-        glow.addColorStop(1, "rgba(255, 160, 200, 0)");
-        ctx.fillStyle = glow;
-        ctx.beginPath();
-        ctx.arc(0, 0, size * 2.4, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.font = `500 ${size.toFixed(1)}px ${FONT}`;
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.fillStyle = h.color;
-
-        for (let r = 0; r < heart.rows; r++) {
-          for (let c = 0; c < heart.cols; c++) {
-            const glyph = heart.chars[r * heart.cols + c];
-            if (!glyph) continue;
-            ctx.fillText(
-              glyph,
-              (c - heart.cols / 2 + 0.5) * unit,
-              (r - heart.rows / 2 + 0.5) * unit,
-            );
-          }
-        }
-
+        ctx.drawImage(
+          heartSprite(h.color),
+          -drawn / 2,
+          -drawn / 2,
+          drawn,
+          drawn,
+        );
         ctx.restore();
       }
 

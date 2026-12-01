@@ -7,6 +7,8 @@ export interface RoseCloud {
   tone: Float32Array;
   /** 0 = petal, 1 = stem, 2 = leaf */
   mat: Uint8Array;
+  /** 0 = stem, 1..34 = one id per petal, 40+ = leaves (for per-petal motion) */
+  group: Uint8Array;
   maxRadius: number;
   maxHeight: number;
   count: number;
@@ -28,6 +30,8 @@ interface PetalOptions {
   cup: number;
   droop: number;
   z0: number;
+  /** unique id so the renderer can move this petal on its own */
+  group: number;
 }
 
 function smoothstep(a: number, b: number, x: number): number {
@@ -48,6 +52,7 @@ export function buildRose(): RoseCloud {
   const nz: number[] = [];
   const tone: number[] = [];
   const mats: number[] = [];
+  const groups: number[] = [];
 
   const emit = (
     gx: number,
@@ -58,6 +63,7 @@ export function buildRose(): RoseCloud {
     n2: number,
     mat: number,
     toneValue: number,
+    group: number,
   ) => {
     // geometry z-up -> world y-up
     px.push(gx);
@@ -68,6 +74,7 @@ export function buildRose(): RoseCloud {
     nz.push(n1);
     tone.push(toneValue);
     mats.push(mat);
+    groups.push(group);
   };
 
   // ---- petals -------------------------------------------------------------
@@ -131,7 +138,7 @@ export function buildRose(): RoseCloud {
         const radial = Math.sqrt(p[0] * p[0] + p[1] * p[1]);
         const ao = 0.42 + 0.58 * Math.min(1, radial / 1.3);
 
-        emit(p[0], p[1], p[2], nX, nY, nZ, 0, ao * engrave);
+        emit(p[0], p[1], p[2], nX, nY, nZ, 0, ao * engrave, o.group);
       }
     }
   };
@@ -147,6 +154,7 @@ export function buildRose(): RoseCloud {
       cup: 0.3,
       droop: 0.18,
       z0: -0.34,
+      group: 1 + i,
     });
   }
   // outer ring
@@ -160,6 +168,7 @@ export function buildRose(): RoseCloud {
       cup: 0.45,
       droop: 0.34,
       z0: -0.18,
+      group: 7 + i,
     });
   }
   // second ring
@@ -173,6 +182,7 @@ export function buildRose(): RoseCloud {
       cup: 0.5,
       droop: 0.3,
       z0: -0.02,
+      group: 13 + i,
     });
   }
   // third ring
@@ -186,6 +196,7 @@ export function buildRose(): RoseCloud {
       cup: 0.5,
       droop: 0.18,
       z0: 0.11,
+      group: 20 + i,
     });
   }
   // inner ring
@@ -199,6 +210,7 @@ export function buildRose(): RoseCloud {
       cup: 0.45,
       droop: 0.06,
       z0: 0.23,
+      group: 26 + i,
     });
   }
   // bud tip
@@ -212,6 +224,7 @@ export function buildRose(): RoseCloud {
       cup: 0.4,
       droop: 0,
       z0: 0.29,
+      group: 31 + i,
     });
   }
 
@@ -233,6 +246,7 @@ export function buildRose(): RoseCloud {
         0,
         1,
         0.62,
+        0,
       );
     }
   }
@@ -245,6 +259,7 @@ export function buildRose(): RoseCloud {
     angle: number,
     length: number,
     width: number,
+    group: number,
   ) => {
     const ca = Math.cos(angle);
     const sa = Math.sin(angle);
@@ -268,13 +283,14 @@ export function buildRose(): RoseCloud {
           1,
           2,
           0.82 * (1 - 0.45 * rim),
+          group,
         );
       }
     }
   };
 
-  leaf(0.02, 0.02, -1.15, 0.6, 0.95, 0.2);
-  leaf(-0.02, -0.02, -1.62, 3.5, 0.78, 0.17);
+  leaf(0.02, 0.02, -1.15, 0.6, 0.95, 0.2, 40);
+  leaf(-0.02, -0.02, -1.62, 3.5, 0.78, 0.17, 41);
 
   // ---- normalize ----------------------------------------------------------
   const n = mats.length;
@@ -307,6 +323,7 @@ export function buildRose(): RoseCloud {
   const nrm = new Float32Array(n * 3);
   const tones = new Float32Array(n);
   const mat = new Uint8Array(n);
+  const group = new Uint8Array(n);
 
   for (let i = 0; i < n; i++) {
     const i3 = i * 3;
@@ -318,6 +335,7 @@ export function buildRose(): RoseCloud {
     nrm[i3 + 2] = nz[i];
     tones[i] = tone[i];
     mat[i] = mats[i];
+    group[i] = groups[i];
   }
 
   return {
@@ -325,6 +343,7 @@ export function buildRose(): RoseCloud {
     nrm,
     tone: tones,
     mat,
+    group,
     maxRadius: halfRadius * scale,
     maxHeight: halfY * scale,
     count: n,
