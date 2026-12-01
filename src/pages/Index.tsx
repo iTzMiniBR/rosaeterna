@@ -117,37 +117,56 @@ const Index = () => {
             aria-modal="true"
             aria-label="Carta"
             onClick={(event) => event.stopPropagation()}
-            className="animate-letter-in relative w-full max-w-[23rem] overflow-hidden rounded-[1.5rem] border border-[#ff9ec8]/55 bg-[#fdf4f9] px-6 pb-6 pt-8 text-left shadow-[0_30px_80px_-20px_rgba(255,60,140,0.65)]"
+            className="animate-letter-in relative w-full max-w-[24rem] overflow-hidden rounded-[0.45rem] bg-[#fbf1f6] text-left shadow-[0_0_0_1px_rgba(42,13,31,0.14),0_40px_90px_-28px_rgba(10,3,18,0.85)]"
           >
-            <div aria-hidden className="absolute inset-x-0 top-0 h-1 bg-[#ff419d]" />
+            <div aria-hidden className="h-[3px] w-full bg-[#c31a6f]" />
+            <div
+              aria-hidden
+              className="pointer-events-none absolute inset-[6px] top-[9px] border border-[#2a0d1f]/8"
+            />
 
-            <p className="font-arial text-[9px] uppercase tracking-[0.36em] text-[#c31a6f]">
-              carta para você
-            </p>
+            <div className="px-6 pb-6 pt-5 sm:px-7 sm:pb-7 sm:pt-6">
+              <div className="flex items-baseline justify-between gap-4">
+                <span className="font-arial text-[8px] uppercase tracking-[0.4em] text-[#a8145e]">
+                  carta para você
+                </span>
+                <span className="font-arial text-[8px] uppercase tracking-[0.3em] text-[#2a0d1f]/55">
+                  nº {CLICKS_NEEDED}
+                </span>
+              </div>
 
-            <h2 className="mt-3 font-arial text-[1.15rem] font-normal leading-[1.35] text-[#2a0d1f]">
-              Uma rosa que nunca seca
-            </h2>
+              <h2 className="mt-3 font-arial text-[1.25rem] font-normal leading-[1.3] tracking-[0.01em] text-[#23101b]">
+                Uma rosa que nunca seca
+              </h2>
 
-            <div aria-hidden className="my-4 h-px w-full bg-[#2a0d1f]/10" />
+              <div aria-hidden className="mt-4 space-y-[3px]">
+                <div className="h-px w-full bg-[#2a0d1f]/18" />
+                <div className="h-px w-full bg-[#2a0d1f]/8" />
+              </div>
 
-            <p className="font-arial text-[0.82rem] leading-[1.8] text-[#3a1526] sm:text-[0.875rem]">
-              Se esta rosa jamais seca, é porque alguém continua tocando nela.
-              Cinco toques bastaram para ela florescer outra vez — e é assim que
-              o meu amor se comporta: não murcha, não cansa, não vai embora.
-            </p>
+              <p className="mt-4 font-arial text-[0.82rem] leading-[1.85] text-[#3a1526] sm:text-[0.86rem]">
+                Se esta rosa jamais seca, é porque alguém continua tocando nela.
+                Dez toques bastaram para ela florescer outra vez — e é assim que
+                o meu amor se comporta: não murcha, não cansa, não vai embora.
+              </p>
 
-            <p className="mt-4 text-right font-arial text-[0.78rem] italic text-[#c31a6f]">
-              com amor.
-            </p>
+              <div className="mt-5 flex items-end justify-between gap-3">
+                <span className="font-arial text-[8px] uppercase tracking-[0.3em] text-[#2a0d1f]/35">
+                  para sempre
+                </span>
+                <p className="font-arial text-[0.8rem] italic tracking-[0.02em] text-[#a8145e]">
+                  com amor
+                </p>
+              </div>
 
-            <button
-              type="button"
-              onClick={closeLetter}
-              className="mt-5 w-full rounded-full bg-[#c31a6f] px-4 py-2.5 font-arial text-[10px] uppercase tracking-[0.3em] text-[#fff3f9] transition hover:bg-[#a8145e] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff419d]/60"
-            >
-              guardar a carta
-            </button>
+              <button
+                type="button"
+                onClick={closeLetter}
+                className="mt-5 w-full rounded-[0.3rem] border border-[#c31a6f] bg-[#c31a6f] px-4 py-2.5 font-arial text-[9px] uppercase tracking-[0.34em] text-[#fff5fa] transition-colors hover:bg-[#a8145e] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c31a6f]/40 focus-visible:ring-offset-2 focus-visible:ring-offset-[#fbf1f6]"
+              >
+                guardar a carta
+              </button>
+            </div>
           </div>
         </div>
       )}
