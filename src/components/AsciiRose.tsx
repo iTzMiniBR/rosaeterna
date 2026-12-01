@@ -157,10 +157,17 @@ interface FogHeart {
 
 interface AsciiRoseProps {
   className?: string;
+  /** fires on every tap (pointer down + up with no drag) */
+  onTap?: () => void;
 }
 
-const AsciiRose = ({ className }: AsciiRoseProps) => {
+const AsciiRose = ({ className, onTap }: AsciiRoseProps) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const onTapRef = useRef(onTap);
+
+  useEffect(() => {
+    onTapRef.current = onTap;
+  }, [onTap]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -452,6 +459,7 @@ const AsciiRose = ({ className }: AsciiRoseProps) => {
         const lx = event.clientX - rect.left;
         const ly = event.clientY - rect.top;
         spawnBurst(lx, ly);
+        onTapRef.current?.();
         if (roseAt(lx, ly)) {
           sways.push({
             x: lx,
