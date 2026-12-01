@@ -354,17 +354,58 @@ const AsciiRose = ({ className, onTap }: AsciiRoseProps) => {
       }
     };
 
+    // tablets sit between phone and desktop: they get a mid pixel ratio, a
+    // coarser grid and no browser drop-shadow, which is what kills their fps
+    let quality = 1;
+    let engineDpr = 1;
+    let heavy = false;
+    let smoothedMs = 16;
+    let slowFrames = 0;
+
+    // half-res baked fog: cheap to sample, invisible at this softness
+    const fogLayer = document.createElement("canvas");
+    const buildFog = () => {
+      const w = Math.max(1, Math.round(width / 2));
+      const h = Math.max(1, Math.round(height / 2));
+      if (fogLayer.width === w && fogLayer.height === h) return;
+      fogLayer.width = w;
+      fogLayer.height = h;
+      const g = fogLayer.getContext("2d");
+      if (!g) return;
+
+      const outer = Math.max(w, h) * 0.78;
+      const inner = Math.min(w, h) * 0.3;
+
+      const warm = g.createRadialGradient(w * 0.5, h * 0.55, inner, w * 0.5, h * 0.55, outer);
+      warm.addColorStop(0, "rgba(255, 110, 180, 0)");
+      warm.addColorStop(0.6, "rgba(255, 110, 180, 0.045)");
+      warm.addColorStop(1, "rgba(255, 145, 205, 0.17)");
+      g.fillStyle = warm;
+      g.fillRect(0, 0, w, h);
+
+      const cool = g.createRadialGradient(w * 0.5, h * 0.5, inner * 1.15, w * 0.5, h * 0.5, outer * 1.1);
+      cool.addColorStop(0, "rgba(150, 90, 255, 0)");
+      cool.addColorStop(1, "rgba(150, 90, 255, 0.12)");
+      g.fillStyle = cool;
+      g.fillRect(0, 0, w, h);
+    };
+
     const resize = () => {
       const rect = canvas.getBoundingClientRect();
       width = Math.max(1, rect.width);
       height = Math.max(1, rect.height);
       const narrow = width < 640;
-      const dpr = Math.min(window.devicePixelRatio || 1, narrow ? 1.5 : 2);
+      const cap = narrow ? 1.5 : width < 1280 ? 1.5 : 2;
+      const dpr = Math.min(window.devicePixelRatio || 1, cap);
+      engineDpr = dpr;
       canvas.width = Math.round(width * dpr);
       canvas.height = Math.round(height * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-      cellW = Math.min(8, Math.max(narrow ? 4.6 : 3.6, width / 150));
+      // tablets draw with a coarser grid (fewer fillText calls per frame) while
+      // phones and desktops keep their tuned densities
+      const density = narrow ? 150 : width < 1280 ? 118 : 150;
+      cellW = Math.min(9, Math.max(narrow ? 4.6 : 3.6, width / density) * quality);
       cellH = cellW * 1.45;
 
       // measure the real advance of the resolved monospace font: Android often
@@ -384,6 +425,7 @@ const AsciiRose = ({ className, onTap }: AsciiRoseProps) => {
       buckets = new Int32Array(18 * cells);
 
       buildBackdrop();
+      buildFog();
     };
 
     resize();
@@ -509,6 +551,18 @@ const AsciiRose = ({ className, onTap }: AsciiRoseProps) => {
       const dt = Math.min(0.05, (now - prev) / 1000);
       prev = now;
       elapsed += dt;
+
+      // adaptive quality: if the device keeps missing frames, grow the glyph
+      // grid and drop the glow pass instead of letting it stutter
+      smoothedMs += (dt * 1000 - smoothedMs) * 0.06;
+      if (smoothedMs > 24) slowFrames++;
+      else slowFrames = Math.max(0, slowFrames - 1);
+      if (slowFrames > 40 && quality < 2.2 && cellW < 8.9) {
+        quality *= 1.2;
+        heavy = true;
+        slowFrames = 0;
+        resize();
+      }
 
       for (let g = 0; g < GROUP_COUNT; g++) {
         const phase = groupPhase[g];
@@ -827,12 +881,16 @@ const AsciiRose = ({ className, onTap }: AsciiRoseProps) => {
       };
 
       // bloom pass: the brightest glyphs glow. Per-glyph shadowBlur is far too
-      // expensive on phone GPUs, so narrow screens rely on the CSS bloom only.
-      if (width >= 640) {
+      // expensive on phone/tablet GPUs, so it only runs when the canvas pixel
+      // budget is small enough to stay smooth.
+      const bloomFrom = width >= 1280 ? 6 : 7;
+      const bloomOn =
+        !heavy && width >= 760 && width * engineDpr <= 3200;
+      if (bloomOn) {
         ctx.save();
         ctx.shadowBlur = Math.max(7, cellW * 1.1);
         for (let key = 0; key < 18; key++) {
-          if (key % 9 < 6) continue;
+          if (key % 9 < bloomFrom) continue;
           ctx.shadowColor =
             key < 9 ? "rgba(255, 55, 145, 0.9)" : "rgba(80, 240, 130, 0.85)";
           drawBucket(key);
@@ -859,37 +917,11 @@ const AsciiRose = ({ className, onTap }: AsciiRoseProps) => {
       ctx.textBaseline = "top";
 
       // ---- edge fog --------------------------------------------------------
-      const fogOuter = Math.max(width, height) * 0.78;
-      const fogInner = Math.min(width, height) * 0.3;
+      // both gradients are baked into one offscreen layer on resize, so the
+      // frame only pays for a single drawImage instead of two gradient fills
       ctx.save();
       ctx.globalCompositeOperation = "lighter";
-
-      const fogWarm = ctx.createRadialGradient(
-        width * 0.5,
-        height * 0.55,
-        fogInner,
-        width * 0.5,
-        height * 0.55,
-        fogOuter,
-      );
-      fogWarm.addColorStop(0, "rgba(255, 110, 180, 0)");
-      fogWarm.addColorStop(0.6, "rgba(255, 110, 180, 0.045)");
-      fogWarm.addColorStop(1, "rgba(255, 145, 205, 0.17)");
-      ctx.fillStyle = fogWarm;
-      ctx.fillRect(0, 0, width, height);
-
-      const fogCool = ctx.createRadialGradient(
-        width * 0.5,
-        height * 0.5,
-        fogInner * 1.15,
-        width * 0.5,
-        height * 0.5,
-        fogOuter * 1.1,
-      );
-      fogCool.addColorStop(0, "rgba(150, 90, 255, 0)");
-      fogCool.addColorStop(1, "rgba(150, 90, 255, 0.12)");
-      ctx.fillStyle = fogCool;
-      ctx.fillRect(0, 0, width, height);
+      ctx.drawImage(fogLayer, 0, 0, width, height);
       ctx.restore();
 
       // ---- hearts drifting inside the fog ----------------------------------

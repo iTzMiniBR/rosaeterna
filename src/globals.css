@@ -127,8 +127,12 @@
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
   }
 
-  .rose-bloom {
-    filter: drop-shadow(0 0 12px rgba(255, 60, 140, 0.3));
+  /* per-frame drop-shadow on a repainting canvas is very expensive, so the
+     browser-level glow only runs on wide desktop viewports */
+  @media (min-width: 1280px) {
+    .rose-bloom {
+      filter: drop-shadow(0 0 12px rgba(255, 60, 140, 0.3));
+    }
   }
 
   .animate-drift {
