@@ -15,28 +15,29 @@ const DRIFT = [
 
 const Index = () => {
   return (
-    <main className="relative min-h-screen w-full overflow-hidden bg-[var(--cream)]">
-      {/* soft pink blooms hugging the edges */}
+    <main className="relative min-h-screen w-full overflow-hidden bg-[var(--ink)]">
+      {/* deep night wash with magenta and violet blooms */}
       <div
         aria-hidden
         className="pointer-events-none absolute inset-0"
         style={{
           background:
-            "radial-gradient(38% 34% at 6% 4%, rgba(247, 205, 216, 0.55) 0%, rgba(247, 205, 216, 0) 70%)," +
-            "radial-gradient(42% 38% at 96% 92%, rgba(246, 190, 205, 0.5) 0%, rgba(246, 190, 205, 0) 72%)," +
-            "radial-gradient(34% 30% at 92% 6%, rgba(252, 226, 214, 0.6) 0%, rgba(252, 226, 214, 0) 70%)," +
-            "radial-gradient(40% 36% at 4% 96%, rgba(250, 214, 222, 0.5) 0%, rgba(250, 214, 222, 0) 72%)",
+            "radial-gradient(60% 52% at 50% 46%, rgba(96, 18, 74, 0.55) 0%, rgba(20, 6, 32, 0) 70%)," +
+            "radial-gradient(42% 36% at 8% 6%, rgba(112, 22, 96, 0.45) 0%, rgba(112, 22, 96, 0) 72%)," +
+            "radial-gradient(44% 40% at 94% 92%, rgba(70, 20, 112, 0.5) 0%, rgba(70, 20, 112, 0) 74%)," +
+            "radial-gradient(38% 32% at 92% 8%, rgba(150, 26, 86, 0.32) 0%, rgba(150, 26, 86, 0) 70%)," +
+            "radial-gradient(40% 36% at 4% 96%, rgba(40, 16, 76, 0.55) 0%, rgba(40, 16, 76, 0) 74%)",
         }}
       />
 
       {/* halo behind the rose */}
       <div
         aria-hidden
-        className="pointer-events-none absolute left-1/2 top-1/2 h-[115vmin] w-[115vmin] -translate-x-1/2 -translate-y-1/2 animate-breathe rounded-full"
+        className="pointer-events-none absolute left-1/2 top-1/2 h-[118vmin] w-[118vmin] -translate-x-1/2 -translate-y-1/2 animate-breathe rounded-full"
         style={{
           background:
-            "radial-gradient(46% 46% at 50% 46%, rgba(255, 245, 240, 0.95) 0%, rgba(253, 233, 232, 0.6) 40%, rgba(253, 245, 238, 0) 72%)," +
-            "radial-gradient(24% 24% at 50% 42%, rgba(254, 88, 146, 0.13) 0%, rgba(254, 88, 146, 0) 70%)",
+            "radial-gradient(40% 40% at 50% 48%, rgba(255, 60, 140, 0.22) 0%, rgba(255, 60, 140, 0.07) 42%, rgba(255, 60, 140, 0) 72%)," +
+            "radial-gradient(20% 20% at 50% 44%, rgba(255, 214, 230, 0.16) 0%, rgba(255, 214, 230, 0) 70%)",
         }}
       />
 
@@ -45,13 +46,13 @@ const Index = () => {
         {DRIFT.map((d, i) => (
           <span
             key={i}
-            className={`absolute animate-drift font-mono ${d.size} select-none text-[var(--rose)]`}
+            className={`absolute animate-drift font-mono ${d.size} select-none text-[var(--blush)]`}
             style={{
               left: d.left,
               top: d.top,
               animationDelay: d.delay,
               animationDuration: d.duration,
-              opacity: 0.28,
+              opacity: 0.4,
             }}
           >
             {d.char}
@@ -60,23 +61,23 @@ const Index = () => {
       </div>
 
       {/* the rose */}
-      <AsciiRose className="absolute inset-0 h-full w-full animate-fade-in" />
+      <AsciiRose className="rose-bloom absolute inset-0 h-full w-full animate-fade-in" />
 
-      {/* paper grain + vignette */}
+      {/* grain + vignette */}
       <div aria-hidden className="paper-grain pointer-events-none absolute inset-0" />
       <div
         aria-hidden
         className="pointer-events-none absolute inset-0"
         style={{
           background:
-            "radial-gradient(120% 100% at 50% 50%, rgba(253, 245, 238, 0) 45%, rgba(233, 205, 200, 0.34) 100%)",
+            "radial-gradient(118% 96% at 50% 50%, rgba(8, 2, 16, 0) 42%, rgba(6, 1, 12, 0.82) 100%)",
         }}
       />
 
       {/* frame */}
       <div
         aria-hidden
-        className="pointer-events-none absolute inset-4 rounded-[2rem] border border-[rgba(202, 138, 152, 0.22)] sm:inset-7"
+        className="pointer-events-none absolute inset-4 rounded-[2rem] border border-[rgba(255, 120, 180, 0.18)] sm:inset-7"
       />
     </main>
   );

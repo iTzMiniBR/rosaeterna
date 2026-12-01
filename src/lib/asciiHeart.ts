@@ -1,21 +1,18 @@
 export interface HeartSprite {
   cols: number;
   rows: number;
-  /** chars[y * cols + x], "\u0000" means empty cell */
+  /** chars[y * cols + x], "" means empty cell */
   chars: string[];
 }
 
 const MASK = [
-  "  ###   ###  ",
-  " ##### ##### ",
-  "#############",
-  "#############",
-  " ########### ",
-  "  #########  ",
-  "   #######   ",
-  "    #####    ",
-  "     ###     ",
-  "      #      ",
+  " ## ## ",
+  "#######",
+  "#######",
+  "#######",
+  " ##### ",
+  "  ###  ",
+  "   #   ",
 ];
 
 function filled(rows: string[], r: number, c: number): boolean {
@@ -25,7 +22,7 @@ function filled(rows: string[], r: number, c: number): boolean {
   return row[c] === "#";
 }
 
-/** ASCII heart sprite with rough edge/inner shading. */
+/** Compact ASCII heart sprite with rough edge/inner shading. */
 export function buildHeartSprite(): HeartSprite {
   const rows = MASK.length;
   const cols = Math.max(...MASK.map((r) => r.length));

@@ -4,31 +4,35 @@ import { buildHeartSprite } from "@/lib/asciiHeart";
 
 const RAMP = [".", ":", "-", "=", "+", "*", "o", "#", "@"];
 
+// level 0 = darkest surface (sparse glyph), 8 = brightest (dense glyph)
 const PETAL_COLORS = [
-  "#e9a4b7",
-  "#e391a7",
-  "#dc7e97",
-  "#d06b86",
-  "#c05874",
-  "#ac4763",
-  "#933a55",
-  "#772d46",
-  "#5b1f34",
+  "#480c2f",
+  "#65113f",
+  "#881750",
+  "#ac1c66",
+  "#d4247e",
+  "#f53b96",
+  "#ff66b0",
+  "#ffa0cd",
+  "#ffe6f4",
 ];
 
 const LEAF_COLORS = [
-  "#cbd9b4",
-  "#b7c89d",
-  "#a2b587",
-  "#8d9f73",
-  "#788a62",
-  "#637452",
-  "#4e5e43",
-  "#3c4a34",
-  "#2b3727",
+  "#12301f",
+  "#1a4429",
+  "#225b36",
+  "#2d7645",
+  "#3d9455",
+  "#55b46b",
+  "#7ed48c",
+  "#aaeeb4",
+  "#e4ffe9",
 ];
 
-const HEART_COLORS = ["#fe5892", "#f2407f", "#d92f6e", "#ff86ad"];
+const HEART_COLORS = ["#ff2f86", "#ff6aac", "#ffd6e6", "#ff0f6b", "#ff9ec8"];
+const DUST_COLORS = ["#ff9ec8", "#ffffff", "#ffd6e6", "#c9a6ff", "#ff6aac"];
+const DUST_GLYPHS = ["·", "•", "*", "+", ".", "·"];
+
 const FONT = '"JetBrains Mono", "Cascadia Mono", "Consolas", monospace';
 
 const LIGHT = (() => {
@@ -38,6 +42,10 @@ const LIGHT = (() => {
   const len = Math.sqrt(x * x + y * y + z * z);
   return [x / len, y / len, z / len] as const;
 })();
+
+const AUTO_SPIN = 0.09;
+const ROLL = 0.18;
+const BASE_PITCH = 0.44;
 
 interface Heart {
   x: number;
@@ -50,6 +58,18 @@ interface Heart {
   rot: number;
   rotV: number;
   color: string;
+}
+
+interface Dust {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  size: number;
+  phase: number;
+  freq: number;
+  color: string;
+  glyph: string;
 }
 
 interface AsciiRoseProps {
@@ -82,6 +102,28 @@ const AsciiRose = ({ className }: AsciiRoseProps) => {
     let buckets = new Int32Array(0);
     const bucketCount = new Int32Array(18);
 
+    const dust: Dust[] = [];
+
+    const buildDust = () => {
+      dust.length = 0;
+      const total = Math.round(
+        Math.min(150, Math.max(50, (width * height) / 9000)),
+      );
+      for (let i = 0; i < total; i++) {
+        dust.push({
+          x: Math.random() * width,
+          y: Math.random() * height,
+          vx: (Math.random() - 0.5) * 8,
+          vy: -6 - Math.random() * 16,
+          size: 7 + Math.random() * 11,
+          phase: Math.random() * Math.PI * 2,
+          freq: 0.6 + Math.random() * 1.6,
+          color: DUST_COLORS[Math.floor(Math.random() * DUST_COLORS.length)],
+          glyph: DUST_GLYPHS[Math.floor(Math.random() * DUST_GLYPHS.length)],
+        });
+      }
+    };
+
     const resize = () => {
       const rect = canvas.getBoundingClientRect();
       width = Math.max(1, rect.width);
@@ -102,12 +144,14 @@ const AsciiRose = ({ className }: AsciiRoseProps) => {
       shade = new Float32Array(cells);
       matCount = new Uint16Array(cells * 3);
       buckets = new Int32Array(18 * cells);
+
+      buildDust();
     };
 
     resize();
 
     let yaw = 0.5;
-    let pitch = 0.32;
+    let pitch = BASE_PITCH;
     let yawVel = 0;
     let dragging = false;
     let moved = 0;
@@ -117,23 +161,24 @@ const AsciiRose = ({ className }: AsciiRoseProps) => {
 
     const hearts: Heart[] = [];
 
-    const spawnHearts = (x: number, y: number) => {
-      const total = 4 + Math.floor(Math.random() * 3);
+    const spawnBurst = (x: number, y: number, total = 13) => {
       for (let i = 0; i < total; i++) {
+        const ang = (i / total) * Math.PI * 2 + Math.random() * 0.7;
+        const speed = 55 + Math.random() * 115;
         hearts.push({
-          x: x + (Math.random() - 0.5) * 48,
-          y: y + (Math.random() - 0.5) * 36,
-          vx: (Math.random() - 0.5) * 34,
-          vy: -34 - Math.random() * 54,
-          age: -Math.random() * 0.25,
-          life: 1.8 + Math.random() * 1.1,
-          size: 9 + Math.random() * 7,
-          rot: (Math.random() - 0.5) * 0.4,
-          rotV: (Math.random() - 0.5) * 0.9,
+          x,
+          y,
+          vx: Math.cos(ang) * speed,
+          vy: Math.sin(ang) * speed * 0.82 - 42,
+          age: -Math.random() * 0.12,
+          life: 0.85 + Math.random() * 0.75,
+          size: 4.2 + Math.random() * 2.8,
+          rot: (Math.random() - 0.5) * 0.8,
+          rotV: (Math.random() - 0.5) * 2.4,
           color: HEART_COLORS[Math.floor(Math.random() * HEART_COLORS.length)],
         });
       }
-      if (hearts.length > 64) hearts.splice(0, hearts.length - 64);
+      if (hearts.length > 52) hearts.splice(0, hearts.length - 52);
     };
 
     const onPointerDown = (event: PointerEvent) => {
@@ -154,9 +199,9 @@ const AsciiRose = ({ className }: AsciiRoseProps) => {
       lastY = event.clientY;
       moved += Math.abs(dx) + Math.abs(dy);
 
-      yaw += dx * 0.009;
-      pitch = Math.min(0.9, Math.max(-0.25, pitch + dy * 0.005));
-      yawVel = Math.max(-6, Math.min(6, dx * 0.144));
+      yaw += dx * 0.008;
+      pitch = Math.min(0.95, Math.max(-0.15, pitch + dy * 0.004));
+      yawVel = Math.max(-4, Math.min(4, dx * 0.1));
     };
 
     const endDrag = (event: PointerEvent) => {
@@ -168,7 +213,7 @@ const AsciiRose = ({ className }: AsciiRoseProps) => {
       }
       if (moved < 9 && performance.now() - downAt < 600) {
         const rect = canvas.getBoundingClientRect();
-        spawnHearts(event.clientX - rect.left, event.clientY - rect.top);
+        spawnBurst(event.clientX - rect.left, event.clientY - rect.top);
       }
     };
 
@@ -192,13 +237,13 @@ const AsciiRose = ({ className }: AsciiRoseProps) => {
 
       if (!greeted && elapsed > 1.1) {
         greeted = true;
-        spawnHearts(width * 0.5, height * 0.4);
+        spawnBurst(width * 0.5, height * 0.42, 18);
       }
 
       if (dragging) {
         yawVel *= Math.exp(-6 * dt);
       } else {
-        yaw += (yawVel + 0.24) * dt;
+        yaw += (yawVel + AUTO_SPIN) * dt;
         yawVel *= Math.exp(-2.4 * dt);
       }
 
@@ -206,6 +251,8 @@ const AsciiRose = ({ className }: AsciiRoseProps) => {
       const sinYaw = Math.sin(yaw);
       const cosPitch = Math.cos(pitch);
       const sinPitch = Math.sin(pitch);
+      const cosRoll = Math.cos(ROLL);
+      const sinRoll = Math.sin(ROLL);
 
       const {
         pos,
@@ -218,15 +265,39 @@ const AsciiRose = ({ className }: AsciiRoseProps) => {
       } = cloud;
 
       const scale = Math.min(
-        (width * 0.74) / (2 * maxRadius),
-        (height * 0.88) / (2 * maxHeight),
+        (width * 0.76) / (2 * maxRadius),
+        (height * 0.84) / (2 * maxHeight),
       );
       const centerX = width * 0.5;
-      const centerY = height * 0.5;
+      const centerY = height * 0.545;
       const focal = 3.4;
       const spread = 0.3;
 
       ctx.clearRect(0, 0, width, height);
+
+      // ---- background dust ------------------------------------------------
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      for (let i = 0; i < dust.length; i++) {
+        const d = dust[i];
+        d.phase += dt * d.freq;
+        d.x += d.vx * dt;
+        d.y += d.vy * dt;
+        if (d.y < -14) {
+          d.y = height + 14;
+          d.x = Math.random() * width;
+        }
+        if (d.x < -14) d.x = width + 14;
+        else if (d.x > width + 14) d.x = -14;
+
+        const twinkle = 0.5 + 0.5 * Math.sin(d.phase);
+        ctx.globalAlpha = 0.16 + 0.5 * twinkle;
+        ctx.fillStyle = d.color;
+        ctx.font = `${d.size.toFixed(1)}px ${FONT}`;
+        ctx.fillText(d.glyph, d.x, d.y);
+      }
+      ctx.globalAlpha = 1;
+
       count.fill(0);
       shade.fill(0);
       matCount.fill(0);
@@ -244,10 +315,14 @@ const AsciiRose = ({ className }: AsciiRoseProps) => {
         const y2 = py * cosPitch - z1 * sinPitch;
         const z2 = py * sinPitch + z1 * cosPitch;
 
+        // constant roll so the flower leans toward the viewer
+        const xr = x1 * cosRoll - y2 * sinRoll;
+        const yr = x1 * sinRoll + y2 * cosRoll;
+
         const persp = focal / (focal - z2 * spread);
-        const sx = centerX + x1 * scale * persp;
+        const sx = centerX + xr * scale * persp;
         if (sx < 0 || sx >= width) continue;
-        const sy = centerY - y2 * scale * persp;
+        const sy = centerY - yr * scale * persp;
         if (sy < 0 || sy >= height) continue;
 
         const cell = ((sy / cellH) | 0) * cols + ((sx / cellW) | 0);
@@ -259,13 +334,15 @@ const AsciiRose = ({ className }: AsciiRoseProps) => {
         const nz1 = nz0 * cosYaw - nx0 * sinYaw;
         const ny2 = ny0 * cosPitch - nz1 * sinPitch;
         const nz2 = ny0 * sinPitch + nz1 * cosPitch;
+        const nxr = nx1 * cosRoll - ny2 * sinRoll;
+        const nyr = nx1 * sinRoll + ny2 * cosRoll;
 
-        const lambert = nx1 * LIGHT[0] + ny2 * LIGHT[1] + nz2 * LIGHT[2];
+        const lambert = nxr * LIGHT[0] + nyr * LIGHT[1] + nz2 * LIGHT[2];
         const light = 0.5 + 0.5 * lambert;
         const depth = Math.min(1, Math.max(0, (z2 + 1) * 0.5));
         const value = Math.min(
           1,
-          Math.max(0, (0.58 * light * 1.02 + 0.42 * depth) * tone[i]),
+          Math.max(0, (0.58 * light * 1.06 + 0.42 * depth) * tone[i] * 1.26),
         );
 
         count[cell]++;
@@ -282,32 +359,32 @@ const AsciiRose = ({ className }: AsciiRoseProps) => {
           const down = cell + cols;
           const left = cell - 1;
           const right = cell + 1;
-          let filled = 0;
+          let filledNeighbours = 0;
           let sum = 0;
           let source = -1;
           if (count[up]) {
-            filled++;
+            filledNeighbours++;
             sum += shade[up] / count[up];
             source = up;
           }
           if (count[down]) {
-            filled++;
+            filledNeighbours++;
             sum += shade[down] / count[down];
             source = down;
           }
           if (count[left]) {
-            filled++;
+            filledNeighbours++;
             sum += shade[left] / count[left];
             source = left;
           }
           if (count[right]) {
-            filled++;
+            filledNeighbours++;
             sum += shade[right] / count[right];
             source = right;
           }
-          if (filled >= 3) {
+          if (filledNeighbours >= 3) {
             count[cell] = 1;
-            shade[cell] = sum / filled;
+            shade[cell] = sum / filledNeighbours;
             const m0 = matCount[source * 3];
             const m1 = matCount[source * 3 + 1];
             const m2 = matCount[source * 3 + 2];
@@ -323,7 +400,7 @@ const AsciiRose = ({ className }: AsciiRoseProps) => {
         const hits = count[cell];
         if (hits === 0) continue;
         const value = shade[cell] / hits;
-        let level = Math.round((1 - Math.pow(value, 0.85)) * 8.999);
+        let level = Math.round(Math.pow(value, 0.9) * 8.999);
         if (level < 0) level = 0;
         else if (level > 8) level = 8;
 
@@ -338,6 +415,28 @@ const AsciiRose = ({ className }: AsciiRoseProps) => {
       ctx.font = `600 ${fontSize.toFixed(1)}px ${FONT}`;
       ctx.textAlign = "left";
       ctx.textBaseline = "top";
+
+      // bloom pass: the brightest glyphs glow
+      ctx.save();
+      ctx.shadowColor = "rgba(255, 70, 150, 0.9)";
+      ctx.shadowBlur = Math.max(7, cellW * 1.1);
+      for (let key = 0; key < 18; key++) {
+        const level = key % 9;
+        if (level < 6) continue;
+        const total = bucketCount[key];
+        if (total === 0) continue;
+        ctx.fillStyle = (key < 9 ? PETAL_COLORS : LEAF_COLORS)[level];
+        const base = key * totalCells;
+        for (let b = 0; b < total; b++) {
+          const cell = buckets[base + b];
+          ctx.fillText(
+            RAMP[level],
+            (cell % cols) * cellW,
+            ((cell / cols) | 0) * cellH,
+          );
+        }
+      }
+      ctx.restore();
 
       for (let key = 0; key < 18; key++) {
         const total = bucketCount[key];
@@ -365,30 +464,31 @@ const AsciiRose = ({ className }: AsciiRoseProps) => {
         }
         if (h.age < 0) continue;
 
-        h.vy += 26 * dt;
-        h.vx *= Math.exp(-1.1 * dt);
+        h.vx *= Math.exp(-1.7 * dt);
+        h.vy += 44 * dt;
         h.x += h.vx * dt;
         h.y += h.vy * dt;
         h.rot += h.rotV * dt;
 
         const p = h.age / h.life;
-        const fade = p < 0.16 ? p / 0.16 : Math.pow(1 - (p - 0.16) / 0.84, 1.5);
-        const grow = 0.55 + 1.2 * Math.pow(p, 0.42);
+        const fade =
+          p < 0.12 ? p / 0.12 : Math.pow(1 - (p - 0.12) / 0.88, 1.35);
+        const grow = 0.5 + 0.75 * Math.pow(Math.min(1, p * 4), 0.65);
         const size = h.size * grow;
-        const cw = size * 0.62;
-        const ch = size * 0.98;
+        const cw = size * 0.58;
+        const ch = size * 0.88;
 
         ctx.save();
         ctx.globalAlpha = Math.max(0, Math.min(1, fade));
         ctx.translate(h.x, h.y);
         ctx.rotate(h.rot);
 
-        const glow = ctx.createRadialGradient(0, 0, 0, 0, 0, size * 2);
-        glow.addColorStop(0, "rgba(255, 168, 200, 0.3)");
-        glow.addColorStop(1, "rgba(255, 168, 200, 0)");
+        const glow = ctx.createRadialGradient(0, 0, 0, 0, 0, size * 2.6);
+        glow.addColorStop(0, "rgba(255, 90, 160, 0.35)");
+        glow.addColorStop(1, "rgba(255, 90, 160, 0)");
         ctx.fillStyle = glow;
         ctx.beginPath();
-        ctx.arc(0, 0, size * 2, 0, Math.PI * 2);
+        ctx.arc(0, 0, size * 2.6, 0, Math.PI * 2);
         ctx.fill();
 
         ctx.font = `700 ${size.toFixed(1)}px ${FONT}`;
@@ -401,7 +501,7 @@ const AsciiRose = ({ className }: AsciiRoseProps) => {
             ctx.fillText(
               glyph,
               (c - heart.cols / 2 + 0.5) * cw,
-              (r - heart.rows / 2 + 0.5) * ch - size * 0.35 * p,
+              (r - heart.rows / 2 + 0.5) * ch,
             );
           }
         }

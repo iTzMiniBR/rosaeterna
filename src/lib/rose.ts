@@ -129,7 +129,7 @@ export function buildRose(): RoseCloud {
         const tipness = smoothstep(0.86, 1, u);
         const engrave = (1 - 0.5 * rim) * (1 - 0.32 * tipness);
         const radial = Math.sqrt(p[0] * p[0] + p[1] * p[1]);
-        const ao = 0.34 + 0.66 * Math.min(1, radial / 1.3);
+        const ao = 0.42 + 0.58 * Math.min(1, radial / 1.3);
 
         emit(p[0], p[1], p[2], nX, nY, nZ, 0, ao * engrave);
       }
