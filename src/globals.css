@@ -138,6 +138,21 @@
   .animate-fade-in {
     animation: fadeIn 1.8s ease-out both;
   }
+
+  .animate-pixel-in {
+    animation: pixelIn 1.1s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+}
+
+@keyframes pixelIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
 }
 
 @keyframes drift {
