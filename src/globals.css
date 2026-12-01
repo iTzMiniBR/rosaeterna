@@ -128,12 +128,7 @@
   }
 
   .rose-bloom {
-    filter: drop-shadow(0 0 26px rgba(255, 60, 140, 0.35))
-      drop-shadow(0 0 70px rgba(200, 40, 150, 0.22));
-  }
-
-  .animate-breathe {
-    animation: breathe 11s ease-in-out infinite;
+    filter: drop-shadow(0 0 12px rgba(255, 60, 140, 0.3));
   }
 
   .animate-drift {
@@ -142,18 +137,6 @@
 
   .animate-fade-in {
     animation: fadeIn 1.8s ease-out both;
-  }
-}
-
-@keyframes breathe {
-  0%,
-  100% {
-    opacity: 0.82;
-    transform: translate(-50%, -50%) scale(1);
-  }
-  50% {
-    opacity: 1;
-    transform: translate(-50%, -50%) scale(1.05);
   }
 }
 

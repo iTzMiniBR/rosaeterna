@@ -31,7 +31,7 @@ const LEAF_COLORS = [
 
 const HEART_COLORS = ["#ff2f86", "#ff6aac", "#ffd6e6", "#ff0f6b", "#ff9ec8"];
 const DUST_COLORS = ["#ff9ec8", "#ffffff", "#ffd6e6", "#c9a6ff", "#ff6aac"];
-const DUST_GLYPHS = ["·", "•", "*", "+", ".", "·"];
+const DUST_GLYPHS = ["+", "-", "*", ".", ":", "=", "/", "<", ">", "|"];
 
 const FONT = '"JetBrains Mono", "Cascadia Mono", "Consolas", monospace';
 
@@ -115,7 +115,7 @@ const AsciiRose = ({ className }: AsciiRoseProps) => {
           y: Math.random() * height,
           vx: (Math.random() - 0.5) * 8,
           vy: -6 - Math.random() * 16,
-          size: 7 + Math.random() * 11,
+          size: 8 + Math.random() * 8,
           phase: Math.random() * Math.PI * 2,
           freq: 0.6 + Math.random() * 1.6,
           color: DUST_COLORS[Math.floor(Math.random() * DUST_COLORS.length)],
@@ -133,7 +133,7 @@ const AsciiRose = ({ className }: AsciiRoseProps) => {
       canvas.height = Math.round(height * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-      cellW = Math.min(17, Math.max(6.2, width / 80));
+      cellW = Math.min(9.5, Math.max(4.4, width / 128));
       cellH = cellW * 1.45;
       fontSize = cellW / 0.6;
       cols = Math.max(1, Math.ceil(width / cellW));
@@ -265,11 +265,11 @@ const AsciiRose = ({ className }: AsciiRoseProps) => {
       } = cloud;
 
       const scale = Math.min(
-        (width * 0.76) / (2 * maxRadius),
-        (height * 0.84) / (2 * maxHeight),
+        (width * 0.54) / (2 * maxRadius),
+        (height * 0.62) / (2 * maxHeight),
       );
       const centerX = width * 0.5;
-      const centerY = height * 0.545;
+      const centerY = height * 0.5;
       const focal = 3.4;
       const spread = 0.3;
 

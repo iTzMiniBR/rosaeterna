@@ -218,9 +218,9 @@ export function buildRose(): RoseCloud {
   // ---- stem ---------------------------------------------------------------
   for (let s = 0; s < STEM_SEG; s++) {
     const f = s / (STEM_SEG - 1);
-    const sx = 0.09 * Math.sin(f * 2.1) - 0.01;
-    const sy = 0.07 * Math.cos(f * 1.7) - 0.04;
-    const sz = -0.28 - 1.35 * f;
+    const sx = 0.11 * Math.sin(f * 2.1) - 0.01;
+    const sy = 0.08 * Math.cos(f * 1.7) - 0.04;
+    const sz = -0.28 - 2.0 * f;
     const thick = 0.055 * (1 - 0.32 * f);
     for (let k = 0; k < STEM_RING; k++) {
       const a = (k / STEM_RING) * Math.PI * 2;
@@ -273,8 +273,8 @@ export function buildRose(): RoseCloud {
     }
   };
 
-  leaf(0.02, 0.02, -0.88, 0.6, 0.8, 0.18);
-  leaf(-0.02, -0.02, -1.22, 3.5, 0.66, 0.15);
+  leaf(0.02, 0.02, -1.15, 0.6, 0.95, 0.2);
+  leaf(-0.02, -0.02, -1.62, 3.5, 0.78, 0.17);
 
   // ---- normalize ----------------------------------------------------------
   const n = mats.length;
