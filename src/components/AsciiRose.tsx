@@ -47,6 +47,12 @@ const AUTO_SPIN = 0.09;
 const ROLL = 0.18;
 const BASE_PITCH = 0.44;
 
+// depth slab tolerance for the per-cell z-buffer, and the depth jump that
+// counts as a petal boundary (used to outline petals)
+const Z_TOL = 0.1;
+const EDGE_JUMP = 0.08;
+const OUTLINE_COLOR = "#12020c";
+
 interface Heart {
   x: number;
   y: number;
@@ -99,6 +105,8 @@ const AsciiRose = ({ className }: AsciiRoseProps) => {
     let count = new Uint16Array(0);
     let shade = new Float32Array(0);
     let matCount = new Uint16Array(0);
+    let depthBuf = new Float32Array(0);
+    let edgeBuf = new Uint8Array(0);
     let buckets = new Int32Array(0);
     const bucketCount = new Int32Array(18);
 
@@ -143,6 +151,8 @@ const AsciiRose = ({ className }: AsciiRoseProps) => {
       count = new Uint16Array(cells);
       shade = new Float32Array(cells);
       matCount = new Uint16Array(cells * 3);
+      depthBuf = new Float32Array(cells);
+      edgeBuf = new Uint8Array(cells);
       buckets = new Int32Array(18 * cells);
 
       buildDust();
@@ -301,6 +311,8 @@ const AsciiRose = ({ className }: AsciiRoseProps) => {
       count.fill(0);
       shade.fill(0);
       matCount.fill(0);
+      depthBuf.fill(-1e9);
+      edgeBuf.fill(0);
 
       const totalCells = cols * rows;
 
@@ -345,9 +357,22 @@ const AsciiRose = ({ className }: AsciiRoseProps) => {
           Math.max(0, (0.58 * light * 1.06 + 0.42 * depth) * tone[i] * 1.26),
         );
 
-        count[cell]++;
-        shade[cell] += value;
-        matCount[cell * 3 + mat[i]]++;
+        // z-buffer: only the frontmost surface slab of a cell survives, so the
+        // stem/leaves can never bleed through the petals
+        const cellZ = depthBuf[cell];
+        if (z2 > cellZ + Z_TOL) {
+          depthBuf[cell] = z2;
+          count[cell] = 1;
+          shade[cell] = value;
+          matCount[cell * 3] = 0;
+          matCount[cell * 3 + 1] = 0;
+          matCount[cell * 3 + 2] = 0;
+          matCount[cell * 3 + mat[i]] = 1;
+        } else if (z2 >= cellZ - Z_TOL) {
+          count[cell]++;
+          shade[cell] += value;
+          matCount[cell * 3 + mat[i]]++;
+        }
       }
 
       // fill pinholes so the silhouette stays solid
@@ -385,6 +410,7 @@ const AsciiRose = ({ className }: AsciiRoseProps) => {
           if (filledNeighbours >= 3) {
             count[cell] = 1;
             shade[cell] = sum / filledNeighbours;
+            depthBuf[cell] = depthBuf[source];
             const m0 = matCount[source * 3];
             const m1 = matCount[source * 3 + 1];
             const m2 = matCount[source * 3 + 2];
@@ -410,6 +436,31 @@ const AsciiRose = ({ className }: AsciiRoseProps) => {
         const dominant = m1 > m0 ? (m2 > m1 ? 2 : 1) : m2 > m0 ? 2 : 0;
         const key = (dominant === 0 ? 0 : 9) + level;
         buckets[key * totalCells + bucketCount[key]++] = cell;
+      }
+
+      // petal outlines: silhouette cells plus sharp depth discontinuities
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const cell = r * cols + c;
+          if (!count[cell]) continue;
+          if (r === 0 || c === 0 || r === rows - 1 || c === cols - 1) {
+            edgeBuf[cell] = 1;
+            continue;
+          }
+          const d = depthBuf[cell];
+          if (
+            !count[cell - cols] ||
+            !count[cell + cols] ||
+            !count[cell - 1] ||
+            !count[cell + 1] ||
+            Math.abs(depthBuf[cell - cols] - d) > EDGE_JUMP ||
+            Math.abs(depthBuf[cell + cols] - d) > EDGE_JUMP ||
+            Math.abs(depthBuf[cell - 1] - d) > EDGE_JUMP ||
+            Math.abs(depthBuf[cell + 1] - d) > EDGE_JUMP
+          ) {
+            edgeBuf[cell] = 1;
+          }
+        }
       }
 
       ctx.font = `600 ${fontSize.toFixed(1)}px ${FONT}`;
@@ -452,6 +503,13 @@ const AsciiRose = ({ className }: AsciiRoseProps) => {
             ((cell / cols) | 0) * cellH,
           );
         }
+      }
+
+      // ---- black ascii outlines between petals ---------------------------
+      ctx.fillStyle = OUTLINE_COLOR;
+      for (let cell = 0; cell < totalCells; cell++) {
+        if (!edgeBuf[cell]) continue;
+        ctx.fillText("@", (cell % cols) * cellW, ((cell / cols) | 0) * cellH);
       }
 
       // ---- ascii hearts --------------------------------------------------
