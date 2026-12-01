@@ -276,11 +276,11 @@ const AsciiRose = ({ className }: AsciiRoseProps) => {
       } = cloud;
 
       const scale = Math.min(
-        (width * 0.54) / (2 * maxRadius),
-        (height * 0.62) / (2 * maxHeight),
+        (width * 0.62) / (2 * maxRadius),
+        (height * 0.7) / (2 * maxHeight),
       );
       const centerX = width * 0.5;
-      const centerY = height * 0.5;
+      const centerY = height * 0.55;
       const focal = 3.4;
       const spread = 0.3;
 
