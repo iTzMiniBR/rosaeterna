@@ -477,17 +477,11 @@ const AsciiRose = ({ className }: AsciiRoseProps) => {
     let raf = 0;
     let prev = performance.now();
     let elapsed = 0;
-    let greeted = false;
 
     const frame = (now: number) => {
       const dt = Math.min(0.05, (now - prev) / 1000);
       prev = now;
       elapsed += dt;
-
-      if (!greeted && elapsed > 1.1) {
-        greeted = true;
-        spawnBurst(width * 0.5, height * 0.42, 28);
-      }
 
       if (dragging) {
         yawVel *= Math.exp(-6 * dt);
