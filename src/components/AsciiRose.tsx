@@ -142,9 +142,9 @@ const AsciiRose = ({ className }: AsciiRoseProps) => {
       canvas.height = Math.round(height * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-      cellW = Math.min(9.5, Math.max(4.4, width / 128));
+      cellW = Math.min(12, Math.max(5.2, width / 104));
       cellH = cellW * 1.45;
-      fontSize = cellW / 0.6;
+      fontSize = cellW / 0.58;
       cols = Math.max(1, Math.ceil(width / cellW));
       rows = Math.max(1, Math.ceil(height / cellH));
 
