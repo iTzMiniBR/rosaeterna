@@ -35,88 +35,11 @@ function smoothstep(a: number, b: number, x: number): number {
   return t * t * (3 - 2 * t);
 }
 
-/** normalizes a z-up point soup into the y-up world space of a RoseCloud */
-function finalizeCloud(
-  px: number[],
-  py: number[],
-  pz: number[],
-  nx: number[],
-  ny: number[],
-  nz: number[],
-  tone: number[],
-  mats: number[],
-): RoseCloud {
-  const n = mats.length;
-  let minX = Infinity;
-  let maxX = -Infinity;
-  let minY = Infinity;
-  let maxY = -Infinity;
-  let minZ = Infinity;
-  let maxZ = -Infinity;
-
-  for (let i = 0; i < n; i++) {
-    if (px[i] < minX) minX = px[i];
-    if (px[i] > maxX) maxX = px[i];
-    if (py[i] < minY) minY = py[i];
-    if (py[i] > maxY) maxY = py[i];
-    if (pz[i] < minZ) minZ = pz[i];
-    if (pz[i] > maxZ) maxZ = pz[i];
-  }
-
-  const cx = (minX + maxX) / 2;
-  const cy = (minY + maxY) / 2;
-  const cz = (minZ + maxZ) / 2;
-  const halfX = (maxX - minX) / 2;
-  const halfY = (maxY - minY) / 2;
-  const halfZ = (maxZ - minZ) / 2;
-  const halfRadius = Math.max(halfX, halfZ);
-  const scale = 1 / Math.max(halfY, halfRadius);
-
-  const pos = new Float32Array(n * 3);
-  const nrm = new Float32Array(n * 3);
-  const tones = new Float32Array(n);
-  const mat = new Uint8Array(n);
-
-  for (let i = 0; i < n; i++) {
-    const i3 = i * 3;
-    pos[i3] = (px[i] - cx) * scale;
-    pos[i3 + 1] = (py[i] - cy) * scale;
-    pos[i3 + 2] = (pz[i] - cz) * scale;
-    nrm[i3] = nx[i];
-    nrm[i3 + 1] = ny[i];
-    nrm[i3 + 2] = nz[i];
-    tones[i] = tone[i];
-    mat[i] = mats[i];
-  }
-
-  return {
-    pos,
-    nrm,
-    tone: tones,
-    mat,
-    maxRadius: halfRadius * scale,
-    maxHeight: halfY * scale,
-    count: n,
-  };
-}
-
-export interface RoseOptions {
-  /** include stem and leaves; off for bouquet heads */
-  stem?: boolean;
-  /** petal sampling density across and around each petal */
-  petalU?: number;
-  petalV?: number;
-}
-
 /**
  * Stylized 3D rose as a point cloud: 28 petals in five layered rings,
  * a stem, two leaves. Generated in z-up space, emitted as y-up world space.
  */
-export function buildRose(options: RoseOptions = {}): RoseCloud {
-  const withStem = options.stem ?? true;
-  const petalU = options.petalU ?? PETAL_PU;
-  const petalV = options.petalV ?? PETAL_PV;
-
+export function buildRose(): RoseCloud {
   const px: number[] = [];
   const py: number[] = [];
   const pz: number[] = [];
@@ -169,10 +92,10 @@ export function buildRose(options: RoseOptions = {}): RoseCloud {
       ];
     };
 
-    for (let iu = 0; iu < petalU; iu++) {
-      const u = (iu + 1) / petalU;
-      for (let iv = 0; iv < petalV; iv++) {
-        const v = -1 + (2 * (iv + 0.5)) / petalV;
+    for (let iu = 0; iu < PETAL_PU; iu++) {
+      const u = (iu + 1) / PETAL_PU;
+      for (let iv = 0; iv < PETAL_PV; iv++) {
+        const v = -1 + (2 * (iv + 0.5)) / PETAL_PV;
         const p = surface(u, v);
         const pu = surface(Math.min(0.999, u + 0.002), v);
         const pv = surface(u, Math.min(0.999, v + 0.004));
@@ -193,7 +116,10 @@ export function buildRose(options: RoseOptions = {}): RoseCloud {
         nZ /= nl;
 
         const rl = Math.sqrt(p[0] * p[0] + p[1] * p[1]) || 1;
-        if (nX * (p[0] / rl) + nY * (p[1] / rl) + nZ * 0.6 < 0) {
+        if (
+          nX * (p[0] / rl) + nY * (p[1] / rl) + nZ * 0.6 <
+          0
+        ) {
           nX = -nX;
           nY = -nY;
           nZ = -nZ;
@@ -289,10 +215,6 @@ export function buildRose(options: RoseOptions = {}): RoseCloud {
     });
   }
 
-  if (!withStem) {
-    return finalizeCloud(px, py, pz, nx, ny, nz, tone, mats);
-  }
-
   // ---- stem ---------------------------------------------------------------
   for (let s = 0; s < STEM_SEG; s++) {
     const f = s / (STEM_SEG - 1);
@@ -354,121 +276,57 @@ export function buildRose(options: RoseOptions = {}): RoseCloud {
   leaf(0.02, 0.02, -1.15, 0.6, 0.95, 0.2);
   leaf(-0.02, -0.02, -1.62, 3.5, 0.78, 0.17);
 
-  return finalizeCloud(px, py, pz, nx, ny, nz, tone, mats);
-}
+  // ---- normalize ----------------------------------------------------------
+  const n = mats.length;
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  let minZ = Infinity;
+  let maxZ = -Infinity;
 
-/**
- * Leaf collar and gathered stem bundle that sits under a bouquet: leaves fan
- * outward and arch up, stems converge to a single binding point.
- */
-export function buildFoliage(): RoseCloud {
-  const px: number[] = [];
-  const py: number[] = [];
-  const pz: number[] = [];
-  const nx: number[] = [];
-  const ny: number[] = [];
-  const nz: number[] = [];
-  const tone: number[] = [];
-  const mats: number[] = [];
-
-  const emit = (
-    gx: number,
-    gy: number,
-    gz: number,
-    n0: number,
-    n1: number,
-    n2: number,
-    mat: number,
-    toneValue: number,
-  ) => {
-    px.push(gx);
-    py.push(gz);
-    pz.push(gy);
-    nx.push(n0);
-    ny.push(n2);
-    nz.push(n1);
-    tone.push(toneValue);
-    mats.push(mat);
-  };
-
-  // ---- stems: three short stalks converging to a binding point ------------
-  for (let k = 0; k < 3; k++) {
-    const a = (k / 3) * Math.PI * 2 + 0.4;
-    const topX = Math.cos(a) * 0.26;
-    const topY = Math.sin(a) * 0.26;
-    for (let s = 0; s < 30; s++) {
-      const f = s / 29;
-      const pinch = (1 - f) * (1 - f);
-      const sx = topX * pinch;
-      const sy = topY * pinch;
-      const sz = -1.35 * f;
-      const thick = 0.062 * (1 - 0.4 * f);
-      for (let r = 0; r < 7; r++) {
-        const ang = (r / 7) * Math.PI * 2;
-        emit(
-          sx + Math.cos(ang) * thick,
-          sy + Math.sin(ang) * thick,
-          sz,
-          Math.cos(ang),
-          Math.sin(ang),
-          0,
-          1,
-          0.58,
-        );
-      }
-    }
+  for (let i = 0; i < n; i++) {
+    if (px[i] < minX) minX = px[i];
+    if (px[i] > maxX) maxX = px[i];
+    if (py[i] < minY) minY = py[i];
+    if (py[i] > maxY) maxY = py[i];
+    if (pz[i] < minZ) minZ = pz[i];
+    if (pz[i] > maxZ) maxZ = pz[i];
   }
 
-  // ---- leaf collar -------------------------------------------------------
-  const leaf = (
-    angle: number,
-    baseR: number,
-    bz: number,
-    length: number,
-    width: number,
-    tilt: number,
-  ) => {
-    const ca = Math.cos(angle);
-    const sa = Math.sin(angle);
-    const bx = ca * baseR;
-    const by = sa * baseR;
-    for (let iu = 0; iu < LEAF_U; iu++) {
-      const u = (iu + 1) / LEAF_U;
-      const profile = Math.sin(Math.PI * Math.pow(u, 0.85));
-      for (let iv = 0; iv < LEAF_V; iv++) {
-        const v = -1 + (2 * (iv + 0.5)) / LEAF_V;
-        const along = u * length;
-        const side = v * width * profile;
-        const arch = tilt * length * Math.sin(Math.PI * u * 0.85);
-        const fall = -0.24 * length * u * u;
-        const blade = -0.15 * length * v * v * profile;
-        const rim = smoothstep(0.55, 1, Math.abs(v));
-        emit(
-          bx + ca * along - sa * side,
-          by + sa * along + ca * side,
-          bz + arch + fall + blade,
-          0,
-          0,
-          1,
-          2,
-          0.84 * (1 - 0.42 * rim),
-        );
-      }
-    }
-  };
+  const cx = (minX + maxX) / 2;
+  const cy = (minY + maxY) / 2;
+  const cz = (minZ + maxZ) / 2;
+  const halfX = (maxX - minX) / 2;
+  const halfY = (maxY - minY) / 2;
+  const halfZ = (maxZ - minZ) / 2;
+  const halfRadius = Math.max(halfX, halfZ);
+  const scale = 1 / Math.max(halfY, halfRadius);
 
-  const lengths = [0.92, 0.74, 0.98, 0.8, 0.9, 0.72, 0.96, 0.78];
-  for (let i = 0; i < 8; i++) {
-    const angle = (i / 8) * Math.PI * 2 + 0.32;
-    leaf(
-      angle,
-      0.16 + (i % 2) * 0.06,
-      -0.3 - (i % 3) * 0.1,
-      lengths[i],
-      0.18,
-      0.46,
-    );
+  const pos = new Float32Array(n * 3);
+  const nrm = new Float32Array(n * 3);
+  const tones = new Float32Array(n);
+  const mat = new Uint8Array(n);
+
+  for (let i = 0; i < n; i++) {
+    const i3 = i * 3;
+    pos[i3] = (px[i] - cx) * scale;
+    pos[i3 + 1] = (py[i] - cy) * scale;
+    pos[i3 + 2] = (pz[i] - cz) * scale;
+    nrm[i3] = nx[i];
+    nrm[i3 + 1] = ny[i];
+    nrm[i3 + 2] = nz[i];
+    tones[i] = tone[i];
+    mat[i] = mats[i];
   }
 
-  return finalizeCloud(px, py, pz, nx, ny, nz, tone, mats);
+  return {
+    pos,
+    nrm,
+    tone: tones,
+    mat,
+    maxRadius: halfRadius * scale,
+    maxHeight: halfY * scale,
+    count: n,
+  };
 }

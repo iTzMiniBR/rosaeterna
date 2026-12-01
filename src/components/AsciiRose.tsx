@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { buildRose, buildFoliage, type RoseCloud } from "@/lib/rose";
+import { buildRose } from "@/lib/rose";
 import { buildHeartSprite } from "@/lib/asciiHeart";
 
 const RAMP = [".", ":", "-", "=", "+", "*", "o", "#", "@"];
@@ -38,79 +38,16 @@ const hsl = (h: number, s: number, l: number) =>
     Math.min(100, s),
   )}% ${Math.round(Math.min(100, Math.max(0, l)))}%)`;
 
-const buildRamp = (
-  stops: [number, number, number][],
-  hueShift = 0,
-  lightShift = 0,
-): string[][] =>
+const buildRamp = (stops: [number, number, number][]): string[][] =>
   stops.map(([h, s, l]) =>
     Array.from({ length: VARIANTS }, (_, v) => {
       const t = v - (VARIANTS - 1) / 2;
-      return hsl(
-        h + hueShift + t * 9,
-        s + t * 3,
-        l + lightShift + t * 4.5,
-      );
+      return hsl(h + t * 9, s + t * 3, l + t * 4.5);
     }),
   );
 
-/** bouquets run from pink (negative shift) to red (positive shift) */
-const FLOWER_TONES: [number, number][] = [
-  [-26, -2],
-  [-13, 0],
-  [0, 1],
-  [7, -1],
-  [13, -2],
-];
-
-const PETAL_COLORS = FLOWER_TONES.map(([hue, light]) =>
-  buildRamp(PETAL_STOPS, hue, light),
-);
+const PETAL_COLORS = buildRamp(PETAL_STOPS);
 const LEAF_COLORS = buildRamp(LEAF_STOPS);
-
-/**
- * Blooms live in the same model space as the rose cloud (head radius ~1), so
- * the whole bouquet shares one rotation: dragging spins the bunch, not each
- * flower in place.
- */
-interface BloomSpec {
-  x: number;
-  y: number;
-  z: number;
-  scale: number;
-  tone: number;
-}
-
-const BLOOMS_WIDE: BloomSpec[] = [
-  // back row, highest and narrowest
-  { x: -1.15, y: 1.5, z: -0.72, scale: 0.86, tone: 3 },
-  { x: 0, y: 1.58, z: -0.6, scale: 0.9, tone: 1 },
-  { x: 1.15, y: 1.46, z: -0.5, scale: 0.85, tone: 2 },
-  // middle row, widest
-  { x: -2.15, y: 0.55, z: -0.16, scale: 0.9, tone: 0 },
-  { x: -0.78, y: 0.62, z: -0.02, scale: 0.97, tone: 4 },
-  { x: 0.78, y: 0.58, z: 0.1, scale: 0.95, tone: 1 },
-  { x: 2.15, y: 0.5, z: 0.02, scale: 0.88, tone: 3 },
-  // front row, closest to the viewer
-  { x: -1.5, y: -0.3, z: 0.42, scale: 0.98, tone: 2 },
-  { x: 0, y: -0.22, z: 0.62, scale: 1, tone: 0 },
-  { x: 1.5, y: -0.28, z: 0.44, scale: 0.96, tone: 4 },
-];
-
-const BLOOMS_NARROW: BloomSpec[] = [
-  { x: -0.95, y: 1.45, z: -0.5, scale: 0.8, tone: 3 },
-  { x: 0.05, y: 1.52, z: -0.52, scale: 0.84, tone: 1 },
-  { x: 1.0, y: 1.42, z: -0.46, scale: 0.78, tone: 2 },
-  { x: -1.7, y: 0.55, z: 0, scale: 0.86, tone: 0 },
-  { x: 1.72, y: 0.52, z: 0.04, scale: 0.84, tone: 4 },
-  { x: -0.82, y: -0.25, z: 0.5, scale: 0.9, tone: 2 },
-  { x: 0.84, y: -0.28, z: 0.48, scale: 0.9, tone: 1 },
-];
-
-/** leaf collar drawn once beneath the dome of heads */
-const FOLIAGE = { x: 0, y: -1.7, z: 0.7, scale: 2.2 };
-
-const MAX_BLOOMS = 10;
 
 const HEART_COLORS = ["#ff2f86", "#ff6aac", "#ffd6e6", "#ff0f6b", "#ff9ec8"];
 const DUST_COLORS = ["#ff9ec8", "#ffffff", "#ffd6e6", "#c9a6ff", "#ff6aac"];
@@ -175,9 +112,7 @@ const AsciiRose = ({ className }: AsciiRoseProps) => {
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
-    // bouquet heads carry no stem, so the collar below provides all the green
-    const headCloud = buildRose({ stem: false, petalU: 18, petalV: 16 });
-    const foliageCloud = buildFoliage();
+    const cloud = buildRose();
     const heart = buildHeartSprite();
 
     let width = 0;
@@ -193,23 +128,8 @@ const AsciiRose = ({ className }: AsciiRoseProps) => {
     let matCount = new Uint16Array(0);
     let depthBuf = new Float32Array(0);
     let edgeBuf = new Uint8Array(0);
-    let toneBuf = new Uint8Array(0);
     let buckets = new Int32Array(0);
     const bucketCount = new Int32Array(18);
-
-    // per frame, rotated bloom offsets (model space)
-    const bloomX = new Float32Array(MAX_BLOOMS);
-    const bloomY = new Float32Array(MAX_BLOOMS);
-    const bloomZ = new Float32Array(MAX_BLOOMS);
-    const bloomScale = new Float32Array(MAX_BLOOMS);
-    const bloomTone = new Uint8Array(MAX_BLOOMS);
-
-    // the collar is a single instance, kept in its own one-slot arrays
-    const foliageX = new Float32Array(1);
-    const foliageY = new Float32Array(1);
-    const foliageZ = new Float32Array(1);
-    const foliageScale = new Float32Array(1);
-    const foliageTone = new Uint8Array(1);
 
     const dust: Dust[] = [];
 
@@ -254,7 +174,6 @@ const AsciiRose = ({ className }: AsciiRoseProps) => {
       matCount = new Uint16Array(cells * 3);
       depthBuf = new Float32Array(cells);
       edgeBuf = new Uint8Array(cells);
-      toneBuf = new Uint8Array(cells);
       buckets = new Int32Array(18 * cells);
 
       buildDust();
@@ -366,67 +285,24 @@ const AsciiRose = ({ className }: AsciiRoseProps) => {
       const cosRoll = Math.cos(ROLL);
       const sinRoll = Math.sin(ROLL);
 
-      const spec = width >= 720 ? BLOOMS_WIDE : BLOOMS_NARROW;
-      const bloomCount = spec.length;
+      const {
+        pos,
+        nrm,
+        tone,
+        mat,
+        maxRadius,
+        maxHeight,
+        count: pointCount,
+      } = cloud;
 
-      // the bunch shares one orientation, so rotate the bloom offsets once and
-      // reuse them for every point
-      let halfW = 0.001;
-      let top = -Infinity;
-      let bottom = Infinity;
-
-      for (let f = 0; f < bloomCount; f++) {
-        const s = spec[f];
-        const ox1 = s.x * cosYaw + s.z * sinYaw;
-        const oz1 = s.z * cosYaw - s.x * sinYaw;
-        const oy2 = s.y * cosPitch - oz1 * sinPitch;
-        const oz2 = s.y * sinPitch + oz1 * cosPitch;
-        bloomX[f] = ox1 * cosRoll - oy2 * sinRoll;
-        bloomY[f] = ox1 * sinRoll + oy2 * cosRoll;
-        bloomZ[f] = oz2;
-        bloomScale[f] = s.scale;
-        bloomTone[f] = s.tone;
-
-        halfW = Math.max(
-          halfW,
-          Math.hypot(s.x, s.z) + s.scale * headCloud.maxRadius,
-        );
-        top = Math.max(top, s.y + s.scale * headCloud.maxHeight);
-        bottom = Math.min(bottom, s.y - s.scale * headCloud.maxHeight);
-      }
-
-      // leaf collar: one instance, rotated with the same yaw/pitch/roll
-      const fox1 = FOLIAGE.x * cosYaw + FOLIAGE.z * sinYaw;
-      const foz1 = FOLIAGE.z * cosYaw - FOLIAGE.x * sinYaw;
-      const foy2 = FOLIAGE.y * cosPitch - foz1 * sinPitch;
-      const foz2 = FOLIAGE.y * sinPitch + foz1 * cosPitch;
-      foliageX[0] = fox1 * cosRoll - foy2 * sinRoll;
-      foliageY[0] = fox1 * sinRoll + foy2 * cosRoll;
-      foliageZ[0] = foz2;
-      foliageScale[0] = FOLIAGE.scale;
-      foliageTone[0] = 0;
-
-      halfW = Math.max(
-        halfW,
-        Math.hypot(FOLIAGE.x, FOLIAGE.z) + FOLIAGE.scale * foliageCloud.maxRadius,
-      );
-      top = Math.max(top, FOLIAGE.y + FOLIAGE.scale * foliageCloud.maxHeight);
-      bottom = Math.min(
-        bottom,
-        FOLIAGE.y - FOLIAGE.scale * foliageCloud.maxHeight,
-      );
-
-      const midY = (top + bottom) / 2;
-      const halfH = Math.max(0.001, (top - bottom) / 2);
-      // factors are half of the fraction of the canvas the bunch should fill
-      const baseScale = Math.min(
-        (width * 0.44) / halfW,
-        (height * 0.41) / halfH,
+      const scale = Math.min(
+        (width * 0.62) / (2 * maxRadius),
+        (height * 0.7) / (2 * maxHeight),
       );
       const centerX = width * 0.5;
-      const centerY = height * 0.5 + midY * baseScale;
-      const focal = 6;
-      const spread = 0.42;
+      const centerY = height * 0.55;
+      const focal = 3.4;
+      const spread = 0.3;
 
       ctx.clearRect(0, 0, width, height);
 
@@ -458,105 +334,67 @@ const AsciiRose = ({ className }: AsciiRoseProps) => {
       matCount.fill(0);
       depthBuf.fill(-1e9);
       edgeBuf.fill(0);
-      toneBuf.fill(0);
 
       const totalCells = cols * rows;
 
-      /**
-       * Projects one shape cloud into `n` instances. Every point is rotated and
-       * shaded once, then offset per instance, so a head and the collar share
-       * the exact same camera.
-       */
-      const plot = (
-        shape: RoseCloud,
-        n: number,
-        offX: Float32Array,
-        offY: Float32Array,
-        offZ: Float32Array,
-        scales: Float32Array,
-        tones: Uint8Array,
-      ) => {
-        const { pos, nrm, tone, mat, count: points } = shape;
+      for (let i = 0; i < pointCount; i++) {
+        const i3 = i * 3;
+        const px = pos[i3];
+        const py = pos[i3 + 1];
+        const pz = pos[i3 + 2];
 
-        for (let i = 0; i < points; i++) {
-          const i3 = i * 3;
-          const px = pos[i3];
-          const py = pos[i3 + 1];
-          const pz = pos[i3 + 2];
+        const x1 = px * cosYaw + pz * sinYaw;
+        const z1 = pz * cosYaw - px * sinYaw;
+        const y2 = py * cosPitch - z1 * sinPitch;
+        const z2 = py * sinPitch + z1 * cosPitch;
 
-          const x1 = px * cosYaw + pz * sinYaw;
-          const z1 = pz * cosYaw - px * sinYaw;
-          const y2 = py * cosPitch - z1 * sinPitch;
-          const z2 = py * sinPitch + z1 * cosPitch;
+        // constant roll so the flower leans toward the viewer
+        const xr = x1 * cosRoll - y2 * sinRoll;
+        const yr = x1 * sinRoll + y2 * cosRoll;
 
-          // constant roll so the flower leans toward the viewer
-          const xr = x1 * cosRoll - y2 * sinRoll;
-          const yr = x1 * sinRoll + y2 * cosRoll;
+        const persp = focal / (focal - z2 * spread);
+        const sx = centerX + xr * scale * persp;
+        if (sx < 0 || sx >= width) continue;
+        const sy = centerY - yr * scale * persp;
+        if (sy < 0 || sy >= height) continue;
 
-          const nx0 = nrm[i3];
-          const ny0 = nrm[i3 + 1];
-          const nz0 = nrm[i3 + 2];
-          const nx1 = nx0 * cosYaw + nz0 * sinYaw;
-          const nz1 = nz0 * cosYaw - nx0 * sinYaw;
-          const ny2 = ny0 * cosPitch - nz1 * sinPitch;
-          const nz2 = ny0 * sinPitch + nz1 * cosPitch;
-          const nxr = nx1 * cosRoll - ny2 * sinRoll;
-          const nyr = nx1 * sinRoll + ny2 * cosRoll;
+        const cell = ((sy / cellH) | 0) * cols + ((sx / cellW) | 0);
 
-          const lambert = nxr * LIGHT[0] + nyr * LIGHT[1] + nz2 * LIGHT[2];
-          const light = 0.5 + 0.5 * lambert;
-          const depth = Math.min(1, Math.max(0, (z2 + 1) * 0.5));
-          const value = Math.min(
-            1,
-            Math.max(0, (0.58 * light * 1.06 + 0.42 * depth) * tone[i] * 1.26),
-          );
-          const m = mat[i];
+        const nx0 = nrm[i3];
+        const ny0 = nrm[i3 + 1];
+        const nz0 = nrm[i3 + 2];
+        const nx1 = nx0 * cosYaw + nz0 * sinYaw;
+        const nz1 = nz0 * cosYaw - nx0 * sinYaw;
+        const ny2 = ny0 * cosPitch - nz1 * sinPitch;
+        const nz2 = ny0 * sinPitch + nz1 * cosPitch;
+        const nxr = nx1 * cosRoll - ny2 * sinRoll;
+        const nyr = nx1 * sinRoll + ny2 * cosRoll;
 
-          for (let f = 0; f < n; f++) {
-            const sc = scales[f];
-            const wx = xr * sc + offX[f];
-            const wy = yr * sc + offY[f];
-            const wz = z2 * sc + offZ[f];
+        const lambert = nxr * LIGHT[0] + nyr * LIGHT[1] + nz2 * LIGHT[2];
+        const light = 0.5 + 0.5 * lambert;
+        const depth = Math.min(1, Math.max(0, (z2 + 1) * 0.5));
+        const value = Math.min(
+          1,
+          Math.max(0, (0.58 * light * 1.06 + 0.42 * depth) * tone[i] * 1.26),
+        );
 
-            const persp = focal / (focal - wz * spread);
-            const sx = centerX + wx * baseScale * persp;
-            if (sx < 0 || sx >= width) continue;
-            const sy = centerY - wy * baseScale * persp;
-            if (sy < 0 || sy >= height) continue;
-
-            const cell = ((sy / cellH) | 0) * cols + ((sx / cellW) | 0);
-
-            // z-buffer: only the frontmost surface slab of a cell survives, so
-            // the collar can never bleed through the petals
-            const cellZ = depthBuf[cell];
-            if (wz > cellZ + Z_TOL) {
-              depthBuf[cell] = wz;
-              count[cell] = 1;
-              shade[cell] = value;
-              toneBuf[cell] = tones[f];
-              matCount[cell * 3] = 0;
-              matCount[cell * 3 + 1] = 0;
-              matCount[cell * 3 + 2] = 0;
-              matCount[cell * 3 + m] = 1;
-            } else if (wz >= cellZ - Z_TOL) {
-              count[cell]++;
-              shade[cell] += value;
-              matCount[cell * 3 + m]++;
-            }
-          }
+        // z-buffer: only the frontmost surface slab of a cell survives, so the
+        // stem/leaves can never bleed through the petals
+        const cellZ = depthBuf[cell];
+        if (z2 > cellZ + Z_TOL) {
+          depthBuf[cell] = z2;
+          count[cell] = 1;
+          shade[cell] = value;
+          matCount[cell * 3] = 0;
+          matCount[cell * 3 + 1] = 0;
+          matCount[cell * 3 + 2] = 0;
+          matCount[cell * 3 + mat[i]] = 1;
+        } else if (z2 >= cellZ - Z_TOL) {
+          count[cell]++;
+          shade[cell] += value;
+          matCount[cell * 3 + mat[i]]++;
         }
-      };
-
-      plot(headCloud, bloomCount, bloomX, bloomY, bloomZ, bloomScale, bloomTone);
-      plot(
-        foliageCloud,
-        1,
-        foliageX,
-        foliageY,
-        foliageZ,
-        foliageScale,
-        foliageTone,
-      );
+      }
 
       // fill pinholes so the silhouette stays solid
       for (let r = 1; r < rows - 1; r++) {
@@ -594,7 +432,6 @@ const AsciiRose = ({ className }: AsciiRoseProps) => {
             count[cell] = 1;
             shade[cell] = sum / filledNeighbours;
             depthBuf[cell] = depthBuf[source];
-            toneBuf[cell] = toneBuf[source];
             const m0 = matCount[source * 3];
             const m1 = matCount[source * 3 + 1];
             const m2 = matCount[source * 3 + 2];
@@ -657,15 +494,17 @@ const AsciiRose = ({ className }: AsciiRoseProps) => {
         const total = bucketCount[key];
         if (total === 0) return;
         const level = key % 9;
-        const petal = key < 9;
+        const levelRamp = (key < 9 ? PETAL_COLORS : LEAF_COLORS)[level];
         const base = key * totalCells;
+        let variant = -1;
         for (let b = 0; b < total; b++) {
           const cell = buckets[base + b];
           const c = cell % cols;
           const v = (cell * 7 + c * 3 + level) % VARIANTS;
-          ctx.fillStyle = petal
-            ? PETAL_COLORS[toneBuf[cell]][level][v]
-            : LEAF_COLORS[level][v];
+          if (v !== variant) {
+            variant = v;
+            ctx.fillStyle = levelRamp[v];
+          }
           ctx.fillText(RAMP[level], c * cellW, ((cell / cols) | 0) * cellH);
         }
       };
