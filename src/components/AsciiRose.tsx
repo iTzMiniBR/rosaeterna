@@ -51,7 +51,8 @@ const BASE_PITCH = 0.44;
 // counts as a petal boundary (used to outline petals)
 const Z_TOL = 0.1;
 const EDGE_JUMP = 0.08;
-const OUTLINE_COLOR = "#12020c";
+const OUTLINE_COLOR = "#000000";
+const OUTLINE_SCALE = 0.62;
 
 interface Heart {
   x: number;
@@ -507,10 +508,17 @@ const AsciiRose = ({ className }: AsciiRoseProps) => {
 
       // ---- black ascii outlines between petals ---------------------------
       ctx.fillStyle = OUTLINE_COLOR;
+      ctx.font = `700 ${(fontSize * OUTLINE_SCALE).toFixed(1)}px ${FONT}`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
       for (let cell = 0; cell < totalCells; cell++) {
         if (!edgeBuf[cell]) continue;
-        ctx.fillText("@", (cell % cols) * cellW, ((cell / cols) | 0) * cellH);
+        const c = cell % cols;
+        const r = (cell / cols) | 0;
+        ctx.fillText("@", (c + 0.5) * cellW, (r + 0.5) * cellH);
       }
+      ctx.textAlign = "left";
+      ctx.textBaseline = "top";
 
       // ---- ascii hearts --------------------------------------------------
       for (let i = hearts.length - 1; i >= 0; i--) {
