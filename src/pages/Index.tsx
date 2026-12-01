@@ -30,15 +30,6 @@ const Index = () => {
     if (clicks >= CLICKS_NEEDED) setLetterOpen(true);
   }, [clicks]);
 
-  useEffect(() => {
-    if (!letterOpen) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setLetterOpen(false);
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [letterOpen]);
-
   const closeLetter = () => {
     setLetterOpen(false);
     setClicks(0);
@@ -108,16 +99,12 @@ const Index = () => {
 
       {/* the letter */}
       {letterOpen && (
-        <div
-          onClick={closeLetter}
-          className="fixed inset-0 z-30 flex items-center justify-center bg-[#0a0512]/60 px-5 backdrop-blur-[2px]"
-        >
+        <div className="fixed inset-0 z-30 flex items-center justify-center overflow-y-auto bg-[#0a0512]/72 px-4 py-6 backdrop-blur-[3px]">
           <div
             role="dialog"
             aria-modal="true"
             aria-label="Carta"
-            onClick={(event) => event.stopPropagation()}
-            className="animate-letter-in relative w-full max-w-[24rem] overflow-hidden rounded-[0.45rem] bg-[#fbf1f6] text-left shadow-[0_0_0_1px_rgba(42,13,31,0.14),0_40px_90px_-28px_rgba(10,3,18,0.85)]"
+            className="animate-letter-in relative my-auto w-full max-w-[24rem] overflow-hidden rounded-[0.45rem] bg-[#fbf1f6] text-left shadow-[0_0_0_1px_rgba(42,13,31,0.14),0_40px_90px_-28px_rgba(10,3,18,0.85)] sm:max-w-[32rem] md:max-w-[38rem]"
           >
             <div aria-hidden className="h-[3px] w-full bg-[#c31a6f]" />
             <div
@@ -125,36 +112,36 @@ const Index = () => {
               className="pointer-events-none absolute inset-[6px] top-[9px] border border-[#2a0d1f]/8"
             />
 
-            <div className="px-6 pb-6 pt-5 sm:px-7 sm:pb-7 sm:pt-6">
+            <div className="px-6 pb-7 pt-6 sm:px-10 sm:pb-10 sm:pt-8 md:px-12 md:pb-11">
               <div className="flex items-baseline justify-between gap-4">
-                <span className="font-arial text-[8px] uppercase tracking-[0.4em] text-[#a8145e]">
+                <span className="font-arial text-[8px] uppercase tracking-[0.4em] text-[#a8145e] sm:text-[0.6rem]">
                   carta para você
                 </span>
-                <span className="font-arial text-[8px] uppercase tracking-[0.3em] text-[#2a0d1f]/55">
+                <span className="font-arial text-[8px] uppercase tracking-[0.3em] text-[#2a0d1f]/55 sm:text-[0.6rem]">
                   nº {CLICKS_NEEDED}
                 </span>
               </div>
 
-              <h2 className="mt-3 font-arial text-[1.25rem] font-normal leading-[1.3] tracking-[0.01em] text-[#23101b]">
+              <h2 className="mt-4 font-arial text-[1.35rem] font-normal leading-[1.25] tracking-[0.01em] text-[#23101b] sm:text-[1.7rem] md:text-[1.95rem]">
                 Uma rosa que nunca seca
               </h2>
 
-              <div aria-hidden className="mt-4 space-y-[3px]">
+              <div aria-hidden className="mt-5 space-y-[3px]">
                 <div className="h-px w-full bg-[#2a0d1f]/18" />
                 <div className="h-px w-full bg-[#2a0d1f]/8" />
               </div>
 
-              <p className="mt-4 font-arial text-[0.82rem] leading-[1.85] text-[#3a1526] sm:text-[0.86rem]">
+              <p className="mt-5 font-arial text-[0.84rem] leading-[1.9] text-[#3a1526] sm:text-[0.95rem] sm:leading-[2] md:text-[1rem]">
                 Se esta rosa jamais seca, é porque alguém continua tocando nela.
                 Dez toques bastaram para ela florescer outra vez — e é assim que
                 o meu amor se comporta: não murcha, não cansa, não vai embora.
               </p>
 
-              <div className="mt-5 flex items-end justify-between gap-3">
-                <span className="font-arial text-[8px] uppercase tracking-[0.3em] text-[#2a0d1f]/35">
+              <div className="mt-6 flex items-end justify-between gap-3">
+                <span className="font-arial text-[8px] uppercase tracking-[0.3em] text-[#2a0d1f]/40 sm:text-[0.6rem]">
                   para sempre
                 </span>
-                <p className="font-arial text-[0.8rem] italic tracking-[0.02em] text-[#a8145e]">
+                <p className="font-arial text-[0.8rem] italic tracking-[0.02em] text-[#a8145e] sm:text-[0.9rem]">
                   com amor
                 </p>
               </div>
@@ -162,7 +149,7 @@ const Index = () => {
               <button
                 type="button"
                 onClick={closeLetter}
-                className="mt-5 w-full rounded-[0.3rem] border border-[#c31a6f] bg-[#c31a6f] px-4 py-2.5 font-arial text-[9px] uppercase tracking-[0.34em] text-[#fff5fa] transition-colors hover:bg-[#a8145e] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c31a6f]/40 focus-visible:ring-offset-2 focus-visible:ring-offset-[#fbf1f6]"
+                className="mt-6 w-full rounded-[0.3rem] border border-[#c31a6f] bg-[#c31a6f] px-4 py-3 font-arial text-[9px] uppercase tracking-[0.34em] text-[#fff5fa] transition-colors hover:bg-[#a8145e] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c31a6f]/40 focus-visible:ring-offset-2 focus-visible:ring-offset-[#fbf1f6] sm:text-[0.65rem]"
               >
                 guardar a carta
               </button>
