@@ -178,6 +178,14 @@ const AsciiRose = ({ className, onTap }: AsciiRoseProps) => {
     const cloud = buildRose();
     const heart = buildHeartSprite();
 
+    // model-space radius is static, so the per-point wind reach is precomputed
+    const reachBuf = new Float32Array(cloud.count);
+    for (let i = 0; i < cloud.count; i++) {
+      const px = cloud.pos[i * 3];
+      const pz = cloud.pos[i * 3 + 2];
+      reachBuf[i] = 0.32 + 0.8 * Math.min(1.1, Math.sqrt(px * px + pz * pz));
+    }
+
     // per-petal wind phase/amplitude, derived deterministically from group id so
     // every petal (and leaf) swings on its own rhythm
     const GROUP_COUNT = 64;
@@ -189,6 +197,11 @@ const AsciiRose = ({ className, onTap }: AsciiRoseProps) => {
       groupPhase[g] = (f1 - Math.floor(f1)) * Math.PI * 2;
       groupAmp[g] = 0.5 + (f2 - Math.floor(f2)) * 0.9;
     }
+
+    // per-frame wind tables: the wave is evaluated once per group instead of
+    // once per point, which removes ~60k trig calls every frame
+    const windSin = new Float32Array(GROUP_COUNT);
+    const windCos = new Float32Array(GROUP_COUNT);
 
     // hearts are pre-rendered once per color: drawing a cached sprite keeps the
     // burst smooth instead of rebuilding 40 glyphs and a gradient every frame
@@ -345,14 +358,20 @@ const AsciiRose = ({ className, onTap }: AsciiRoseProps) => {
       const rect = canvas.getBoundingClientRect();
       width = Math.max(1, rect.width);
       height = Math.max(1, rect.height);
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const narrow = width < 640;
+      const dpr = Math.min(window.devicePixelRatio || 1, narrow ? 1.5 : 2);
       canvas.width = Math.round(width * dpr);
       canvas.height = Math.round(height * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-      cellW = Math.min(8, Math.max(3.6, width / 150));
+      cellW = Math.min(8, Math.max(narrow ? 4.6 : 3.6, width / 150));
       cellH = cellW * 1.45;
-      fontSize = cellW / 0.6;
+
+      // measure the real advance of the resolved monospace font: Android often
+      // falls back to a wider face, and assuming 0.6em makes glyphs overlap
+      ctx.font = `600 100px ${FONT}`;
+      const advanceRatio = Math.max(0.42, ctx.measureText("@").width / 100);
+      fontSize = cellW / advanceRatio;
       cols = Math.max(1, Math.ceil(width / cellW));
       rows = Math.max(1, Math.ceil(height / cellH));
 
@@ -491,6 +510,12 @@ const AsciiRose = ({ className, onTap }: AsciiRoseProps) => {
       prev = now;
       elapsed += dt;
 
+      for (let g = 0; g < GROUP_COUNT; g++) {
+        const phase = groupPhase[g];
+        windSin[g] = Math.sin(elapsed * WIND_SPEED + phase);
+        windCos[g] = Math.cos(elapsed * WIND_SPEED * 0.78 + phase * 1.4);
+      }
+
       if (dragging) {
         yawVel *= Math.exp(-6 * dt);
       } else {
@@ -620,13 +645,10 @@ const AsciiRose = ({ className, onTap }: AsciiRoseProps) => {
         const windMat = mat[i];
         if (windMat !== 1) {
           const g = group[i];
-          const phase = groupPhase[g];
-          const reach =
-            0.32 + 0.8 * Math.min(1.1, Math.sqrt(px * px + pz * pz));
           const amp =
-            cellW * (windMat === 2 ? WIND_LEAF : WIND_PETAL) * groupAmp[g] * reach;
-          sx += Math.sin(elapsed * WIND_SPEED + phase) * amp;
-          sy += Math.cos(elapsed * WIND_SPEED * 0.78 + phase * 1.4) * amp * 0.6;
+            cellW * (windMat === 2 ? WIND_LEAF : WIND_PETAL) * groupAmp[g] * reachBuf[i];
+          sx += windSin[g] * amp;
+          sy += windCos[g] * amp * 0.6;
         }
 
         // petals and leaves also ride a decaying radial ripple after a click
@@ -804,16 +826,19 @@ const AsciiRose = ({ className, onTap }: AsciiRoseProps) => {
         }
       };
 
-      // bloom pass: the brightest glyphs glow
-      ctx.save();
-      ctx.shadowBlur = Math.max(7, cellW * 1.1);
-      for (let key = 0; key < 18; key++) {
-        if (key % 9 < 6) continue;
-        ctx.shadowColor =
-          key < 9 ? "rgba(255, 55, 145, 0.9)" : "rgba(80, 240, 130, 0.85)";
-        drawBucket(key);
+      // bloom pass: the brightest glyphs glow. Per-glyph shadowBlur is far too
+      // expensive on phone GPUs, so narrow screens rely on the CSS bloom only.
+      if (width >= 640) {
+        ctx.save();
+        ctx.shadowBlur = Math.max(7, cellW * 1.1);
+        for (let key = 0; key < 18; key++) {
+          if (key % 9 < 6) continue;
+          ctx.shadowColor =
+            key < 9 ? "rgba(255, 55, 145, 0.9)" : "rgba(80, 240, 130, 0.85)";
+          drawBucket(key);
+        }
+        ctx.restore();
       }
-      ctx.restore();
 
       for (let key = 0; key < 18; key++) {
         drawBucket(key);
