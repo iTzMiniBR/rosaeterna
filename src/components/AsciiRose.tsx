@@ -49,9 +49,25 @@ const buildRamp = (stops: [number, number, number][]): string[][] =>
 const PETAL_COLORS = buildRamp(PETAL_STOPS);
 const LEAF_COLORS = buildRamp(LEAF_STOPS);
 
-const HEART_COLORS = ["#ffb3d1", "#ffc9de", "#ffa3c7", "#ffdcea", "#ff8fbb"];
+const HEART_COLORS = [
+  "#ff2f86",
+  "#ff5aa5",
+  "#ff8ec7",
+  "#ff3d6e",
+  "#ff77b8",
+  "#ff4fa0",
+  "#ff9ec8",
+  "#ffc2df",
+];
+
 const DUST_COLORS = ["#ff9ec8", "#ffffff", "#ffd6e6", "#c9a6ff", "#ff6aac"];
 const DUST_GLYPHS = ["+", "-", "*", ".", ":", "=", "/", "<", ">", "|"];
+const MOTE_GLYPHS = ["*", "+", ".", ":", "'", "`"];
+
+// slow wind that makes petals and leaves breathe
+const WIND_SPEED = 1.05;
+const WIND_PETAL = 0.55;
+const WIND_LEAF = 0.95;
 
 const FONT = '"JetBrains Mono", "Cascadia Mono", "Consolas", monospace';
 
@@ -111,6 +127,34 @@ interface Sway {
 
 const SWAY_LIFE = 1.6;
 
+/** bright white speck layer, softer and slower than the ascii dust */
+interface Mote {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  size: number;
+  phase: number;
+  freq: number;
+  alpha: number;
+  glyph: string;
+}
+
+/** heart drifting inside the edge fog */
+interface FogHeart {
+  x: number;
+  y: number;
+  size: number;
+  speed: number;
+  swayAmp: number;
+  swayFreq: number;
+  phase: number;
+  rot: number;
+  rotV: number;
+  alpha: number;
+  color: string;
+}
+
 interface AsciiRoseProps {
   className?: string;
 }
@@ -144,8 +188,41 @@ const AsciiRose = ({ className }: AsciiRoseProps) => {
     const bucketCount = new Int32Array(18);
 
     const dust: Dust[] = [];
+    const motes: Mote[] = [];
+    const fogHearts: FogHeart[] = [];
 
-    const buildDust = () => {
+    const fogSpot = (): { x: number; y: number } => {
+      const r = Math.random();
+      if (r < 0.34) {
+        return {
+          x: Math.random() * width * 0.22,
+          y: height * (0.15 + Math.random() * 0.85),
+        };
+      }
+      if (r < 0.68) {
+        return {
+          x: width * (0.78 + Math.random() * 0.22),
+          y: height * (0.15 + Math.random() * 0.85),
+        };
+      }
+      return { x: Math.random() * width, y: height * (0.62 + Math.random() * 0.38) };
+    };
+
+    const rollFogHeart = (x: number, y: number): FogHeart => ({
+      x,
+      y,
+      size: 2.6 + Math.random() * 2.6,
+      speed: 6 + Math.random() * 16,
+      swayAmp: 14 + Math.random() * 26,
+      swayFreq: 0.4 + Math.random() * 1.1,
+      phase: Math.random() * Math.PI * 2,
+      rot: (Math.random() - 0.5) * 0.5,
+      rotV: (Math.random() - 0.5) * 0.5,
+      alpha: 0.3 + Math.random() * 0.45,
+      color: HEART_COLORS[Math.floor(Math.random() * HEART_COLORS.length)],
+    });
+
+    const buildBackdrop = () => {
       dust.length = 0;
       const total = Math.round(
         Math.min(460, Math.max(160, (width * height) / 3000)),
@@ -162,6 +239,35 @@ const AsciiRose = ({ className }: AsciiRoseProps) => {
           color: DUST_COLORS[Math.floor(Math.random() * DUST_COLORS.length)],
           glyph: DUST_GLYPHS[Math.floor(Math.random() * DUST_GLYPHS.length)],
         });
+      }
+
+      // second particle kind: soft white specks
+      motes.length = 0;
+      const moteTotal = Math.round(
+        Math.min(90, Math.max(28, (width * height) / 17000)),
+      );
+      for (let i = 0; i < moteTotal; i++) {
+        motes.push({
+          x: Math.random() * width,
+          y: Math.random() * height,
+          vx: (Math.random() - 0.5) * 7,
+          vy: -4 - Math.random() * 11,
+          size: 6 + Math.random() * 9,
+          phase: Math.random() * Math.PI * 2,
+          freq: 0.3 + Math.random() * 1.1,
+          alpha: 0.2 + Math.random() * 0.5,
+          glyph: MOTE_GLYPHS[Math.floor(Math.random() * MOTE_GLYPHS.length)],
+        });
+      }
+
+      // hearts living in the edge fog
+      fogHearts.length = 0;
+      const fogTotal = Math.round(
+        Math.min(18, Math.max(7, (width * height) / 52000)),
+      );
+      for (let i = 0; i < fogTotal; i++) {
+        const spot = fogSpot();
+        fogHearts.push(rollFogHeart(spot.x, Math.random() * height));
       }
     };
 
@@ -188,7 +294,7 @@ const AsciiRose = ({ className }: AsciiRoseProps) => {
       edgeBuf = new Uint8Array(cells);
       buckets = new Int32Array(18 * cells);
 
-      buildDust();
+      buildBackdrop();
     };
 
     resize();
@@ -202,6 +308,13 @@ const AsciiRose = ({ className }: AsciiRoseProps) => {
         c >= 0 && c < cols && r >= 0 && r < rows && count[r * cols + c] > 0
       );
     };
+
+    const roseNear = (x: number, y: number, r: number) =>
+      roseAt(x, y) ||
+      roseAt(x - r, y) ||
+      roseAt(x + r, y) ||
+      roseAt(x, y - r) ||
+      roseAt(x, y + r);
 
     let yaw = 0.5;
     let pitch = BASE_PITCH;
@@ -220,6 +333,11 @@ const AsciiRose = ({ className }: AsciiRoseProps) => {
         const ang = (i / total) * Math.PI * 2 + Math.random() * 0.7;
         const speed = 95 + Math.random() * 185;
         const away = 12 + Math.random() * 30;
+        // wildly uneven sizes: a few big hearts, mostly small ones
+        const big = Math.random() < 0.22;
+        const size = big
+          ? 5.2 + Math.random() * 2.6
+          : 1.9 + Math.random() * 2.6;
         hearts.push({
           x: x + Math.cos(ang) * away,
           y: y + Math.sin(ang) * away,
@@ -227,7 +345,7 @@ const AsciiRose = ({ className }: AsciiRoseProps) => {
           vy: Math.sin(ang) * speed * 0.82 - 46,
           age: -Math.random() * 0.2,
           life: 1.15 + Math.random() * 0.9,
-          size: 2.6 + Math.random() * 1.5,
+          size,
           rot: (Math.random() - 0.5) * 0.8,
           rotV: (Math.random() - 0.5) * 2.4,
           color: HEART_COLORS[Math.floor(Math.random() * HEART_COLORS.length)],
@@ -370,22 +488,35 @@ const AsciiRose = ({ className }: AsciiRoseProps) => {
         if (d.x < -14) d.x = width + 14;
         else if (d.x > width + 14) d.x = -14;
 
-        const r0 = d.size * 0.5;
-        if (
-          roseAt(d.x, d.y) ||
-          roseAt(d.x - r0, d.y) ||
-          roseAt(d.x + r0, d.y) ||
-          roseAt(d.x, d.y - r0) ||
-          roseAt(d.x, d.y + r0)
-        ) {
-          continue;
-        }
+        if (roseNear(d.x, d.y, d.size * 0.5)) continue;
 
         const twinkle = 0.5 + 0.5 * Math.sin(d.phase);
         ctx.globalAlpha = 0.12 + 0.44 * twinkle;
         ctx.fillStyle = d.color;
         ctx.font = `${d.size.toFixed(1)}px ${FONT}`;
         ctx.fillText(d.glyph, d.x, d.y);
+      }
+
+      // ---- soft white motes ------------------------------------------------
+      for (let i = 0; i < motes.length; i++) {
+        const m = motes[i];
+        m.phase += dt * m.freq;
+        m.x += m.vx * dt;
+        m.y += m.vy * dt;
+        if (m.y < -18) {
+          m.y = height + 18;
+          m.x = Math.random() * width;
+        }
+        if (m.x < -18) m.x = width + 18;
+        else if (m.x > width + 18) m.x = -18;
+
+        if (roseNear(m.x, m.y, m.size * 0.5)) continue;
+
+        const twinkle = 0.5 + 0.5 * Math.sin(m.phase);
+        ctx.globalAlpha = m.alpha * (0.35 + 0.65 * twinkle);
+        ctx.fillStyle = "#ffffff";
+        ctx.font = `400 ${m.size.toFixed(1)}px ${FONT}`;
+        ctx.fillText(m.glyph, m.x, m.y);
       }
       ctx.globalAlpha = 1;
 
@@ -416,8 +547,22 @@ const AsciiRose = ({ className }: AsciiRoseProps) => {
         let sx = centerX + xr * scale * persp;
         let sy = centerY - yr * scale * persp;
 
-        // petals (0) and leaves (2) ride a decaying radial ripple after a click
-        if (sways.length && mat[i] !== 1) {
+        // constant wind: petals (0) and leaves (2) breathe, outer parts drift
+        // furthest so the silhouette wobbles while the core stays put
+        const windMat = mat[i];
+        if (windMat !== 1) {
+          const gust = elapsed * WIND_SPEED;
+          const wave = Math.sin(gust + py * 2.3 + px * 1.5);
+          const wave2 = Math.cos(gust * 0.82 + py * 1.6 - pz * 2.1);
+          const reach =
+            0.3 + 0.85 * Math.min(1.15, Math.sqrt(px * px + pz * pz));
+          const amp = cellW * (windMat === 2 ? WIND_LEAF : WIND_PETAL) * reach;
+          sx += wave * amp;
+          sy += wave2 * amp * 0.65;
+        }
+
+        // petals and leaves also ride a decaying radial ripple after a click
+        if (sways.length && windMat !== 1) {
           for (let k = 0; k < sways.length; k++) {
             const s = sways[k];
             const ddx = sx - s.x;
@@ -620,6 +765,93 @@ const AsciiRose = ({ className }: AsciiRoseProps) => {
       ctx.textAlign = "left";
       ctx.textBaseline = "top";
 
+      // ---- edge fog --------------------------------------------------------
+      const fogOuter = Math.max(width, height) * 0.78;
+      const fogInner = Math.min(width, height) * 0.3;
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+
+      const fogWarm = ctx.createRadialGradient(
+        width * 0.5,
+        height * 0.55,
+        fogInner,
+        width * 0.5,
+        height * 0.55,
+        fogOuter,
+      );
+      fogWarm.addColorStop(0, "rgba(255, 110, 180, 0)");
+      fogWarm.addColorStop(0.6, "rgba(255, 110, 180, 0.045)");
+      fogWarm.addColorStop(1, "rgba(255, 145, 205, 0.17)");
+      ctx.fillStyle = fogWarm;
+      ctx.fillRect(0, 0, width, height);
+
+      const fogCool = ctx.createRadialGradient(
+        width * 0.5,
+        height * 0.5,
+        fogInner * 1.15,
+        width * 0.5,
+        height * 0.5,
+        fogOuter * 1.1,
+      );
+      fogCool.addColorStop(0, "rgba(150, 90, 255, 0)");
+      fogCool.addColorStop(1, "rgba(150, 90, 255, 0.12)");
+      ctx.fillStyle = fogCool;
+      ctx.fillRect(0, 0, width, height);
+      ctx.restore();
+
+      // ---- hearts drifting inside the fog ----------------------------------
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      for (let i = 0; i < fogHearts.length; i++) {
+        const fh = fogHearts[i];
+        fh.y -= fh.speed * dt;
+        fh.x += Math.sin(elapsed * fh.swayFreq + fh.phase) * fh.swayAmp * dt;
+        fh.rot += fh.rotV * dt;
+
+        if (fh.y < -40) {
+          const spot = fogSpot();
+          const next = rollFogHeart(spot.x, height + 30 + Math.random() * 70);
+          fogHearts[i] = next;
+          continue;
+        }
+
+        // 0 near the middle of the screen, 1 right at the foggy border
+        const toEdge = Math.min(
+          Math.abs(fh.x),
+          Math.abs(width - fh.x),
+          Math.abs(fh.y),
+          Math.abs(height - fh.y),
+        );
+        const edge = Math.max(
+          0,
+          1 - toEdge / (Math.min(width, height) * 0.34),
+        );
+        const unit = fh.size * 0.62;
+
+        ctx.save();
+        ctx.globalAlpha = fh.alpha * (0.08 + 0.92 * edge);
+        ctx.translate(fh.x, fh.y);
+        ctx.rotate(fh.rot);
+        ctx.font = `600 ${fh.size.toFixed(1)}px ${FONT}`;
+        ctx.fillStyle = fh.color;
+
+        for (let r = 0; r < heart.rows; r++) {
+          for (let c = 0; c < heart.cols; c++) {
+            const glyph = heart.chars[r * heart.cols + c];
+            if (!glyph) continue;
+            ctx.fillText(
+              glyph,
+              (c - heart.cols / 2 + 0.5) * unit,
+              (r - heart.rows / 2 + 0.5) * unit,
+            );
+          }
+        }
+
+        ctx.restore();
+      }
+      ctx.textAlign = "left";
+      ctx.textBaseline = "top";
+
       // ---- ascii hearts --------------------------------------------------
       for (let i = hearts.length - 1; i >= 0; i--) {
         const h = hearts[i];
@@ -646,7 +878,7 @@ const AsciiRose = ({ className }: AsciiRoseProps) => {
         const unit = size * 0.62;
 
         ctx.save();
-        ctx.globalAlpha = Math.max(0, Math.min(1, fade)) * 0.9;
+        ctx.globalAlpha = Math.max(0, Math.min(1, fade)) * 0.96;
         ctx.translate(h.x, h.y);
         ctx.rotate(h.rot);
 
