@@ -49,8 +49,8 @@ const Index = () => {
         }}
       />
 
-      {/* verse — bottom centre */}
-      <footer className="pointer-events-none absolute bottom-6 left-1/2 flex w-full max-w-[26rem] -translate-x-1/2 flex-col items-center gap-2 px-6 text-center sm:bottom-9 md:bottom-12">
+      {/* verse — bottom left */}
+      <footer className="pointer-events-none absolute bottom-6 left-4 flex max-w-[20rem] flex-col items-start gap-2 text-left sm:bottom-9 sm:left-8 md:bottom-12 md:left-12">
         <p
           className="animate-pixel-in font-arial text-[0.75rem] leading-[1.7] tracking-[0.1em] text-[#ffe6f3]/85 sm:text-[0.9rem] md:text-[1rem]"
           style={{ animationDelay: "420ms", textShadow: "0 0 20px rgba(255, 70, 150, 0.28)" }}
