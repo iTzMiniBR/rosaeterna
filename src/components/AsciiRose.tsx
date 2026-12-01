@@ -4,30 +4,50 @@ import { buildHeartSprite } from "@/lib/asciiHeart";
 
 const RAMP = [".", ":", "-", "=", "+", "*", "o", "#", "@"];
 
-// level 0 = darkest surface (sparse glyph), 8 = brightest (dense glyph)
-const PETAL_COLORS = [
-  "#480c2f",
-  "#65113f",
-  "#881750",
-  "#ac1c66",
-  "#d4247e",
-  "#f53b96",
-  "#ff66b0",
-  "#ffa0cd",
-  "#ffe6f4",
+// level 0 = darkest surface (sparse glyph), 8 = brightest (dense glyph).
+// Each level is a hue stop that spawns several variants, so the ramp covers
+// many distinct colors instead of a single brightness gradient.
+const PETAL_STOPS: [number, number, number][] = [
+  [326, 80, 15],
+  [333, 83, 21],
+  [340, 86, 28],
+  [347, 88, 36],
+  [353, 90, 45],
+  [358, 92, 54],
+  [5, 92, 63],
+  [341, 95, 75],
+  [330, 100, 88],
 ];
 
-const LEAF_COLORS = [
-  "#12301f",
-  "#1a4429",
-  "#225b36",
-  "#2d7645",
-  "#3d9455",
-  "#55b46b",
-  "#7ed48c",
-  "#aaeeb4",
-  "#e4ffe9",
+const LEAF_STOPS: [number, number, number][] = [
+  [154, 64, 13],
+  [150, 68, 20],
+  [146, 71, 28],
+  [141, 74, 36],
+  [133, 76, 43],
+  [123, 80, 49],
+  [109, 84, 56],
+  [97, 88, 66],
+  [89, 93, 79],
 ];
+
+const VARIANTS = 3;
+
+const hsl = (h: number, s: number, l: number) =>
+  `hsl(${((h % 360) + 360) % 360} ${Math.round(
+    Math.min(100, s),
+  )}% ${Math.round(Math.min(100, Math.max(0, l)))}%)`;
+
+const buildRamp = (stops: [number, number, number][]): string[][] =>
+  stops.map(([h, s, l]) =>
+    Array.from({ length: VARIANTS }, (_, v) => {
+      const t = v - (VARIANTS - 1) / 2;
+      return hsl(h + t * 9, s + t * 3, l + t * 4.5);
+    }),
+  );
+
+const PETAL_COLORS = buildRamp(PETAL_STOPS);
+const LEAF_COLORS = buildRamp(LEAF_STOPS);
 
 const HEART_COLORS = ["#ff2f86", "#ff6aac", "#ffd6e6", "#ff0f6b", "#ff9ec8"];
 const DUST_COLORS = ["#ff9ec8", "#ffffff", "#ffd6e6", "#c9a6ff", "#ff6aac"];
@@ -468,42 +488,40 @@ const AsciiRose = ({ className }: AsciiRoseProps) => {
       ctx.textAlign = "left";
       ctx.textBaseline = "top";
 
-      // bloom pass: the brightest glyphs glow
-      ctx.save();
-      ctx.shadowColor = "rgba(255, 70, 150, 0.9)";
-      ctx.shadowBlur = Math.max(7, cellW * 1.1);
-      for (let key = 0; key < 18; key++) {
-        const level = key % 9;
-        if (level < 6) continue;
+      // draws every cell of one brightness bucket, varying the hue variant per
+      // cell so neighbouring glyphs never share the exact same color
+      const drawBucket = (key: number) => {
         const total = bucketCount[key];
-        if (total === 0) continue;
-        ctx.fillStyle = (key < 9 ? PETAL_COLORS : LEAF_COLORS)[level];
+        if (total === 0) return;
+        const level = key % 9;
+        const levelRamp = (key < 9 ? PETAL_COLORS : LEAF_COLORS)[level];
         const base = key * totalCells;
+        let variant = -1;
         for (let b = 0; b < total; b++) {
           const cell = buckets[base + b];
-          ctx.fillText(
-            RAMP[level],
-            (cell % cols) * cellW,
-            ((cell / cols) | 0) * cellH,
-          );
+          const c = cell % cols;
+          const v = (cell * 7 + c * 3 + level) % VARIANTS;
+          if (v !== variant) {
+            variant = v;
+            ctx.fillStyle = levelRamp[v];
+          }
+          ctx.fillText(RAMP[level], c * cellW, ((cell / cols) | 0) * cellH);
         }
+      };
+
+      // bloom pass: the brightest glyphs glow
+      ctx.save();
+      ctx.shadowBlur = Math.max(7, cellW * 1.1);
+      for (let key = 0; key < 18; key++) {
+        if (key % 9 < 6) continue;
+        ctx.shadowColor =
+          key < 9 ? "rgba(255, 55, 145, 0.9)" : "rgba(80, 240, 130, 0.85)";
+        drawBucket(key);
       }
       ctx.restore();
 
       for (let key = 0; key < 18; key++) {
-        const total = bucketCount[key];
-        if (total === 0) continue;
-        const level = key % 9;
-        ctx.fillStyle = (key < 9 ? PETAL_COLORS : LEAF_COLORS)[level];
-        const base = key * totalCells;
-        for (let b = 0; b < total; b++) {
-          const cell = buckets[base + b];
-          ctx.fillText(
-            RAMP[level],
-            (cell % cols) * cellW,
-            ((cell / cols) | 0) * cellH,
-          );
-        }
+        drawBucket(key);
       }
 
       // ---- black ascii outlines between petals ---------------------------
