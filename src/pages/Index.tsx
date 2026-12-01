@@ -55,8 +55,8 @@ const Index = () => {
           className="animate-pixel-in font-arial text-[0.75rem] leading-[1.7] tracking-[0.1em] text-[#ffe6f3]/85 sm:text-[0.9rem] md:text-[1rem]"
           style={{ animationDelay: "420ms", textShadow: "0 0 20px rgba(255, 70, 150, 0.28)" }}
         >
-          Rosa eterna, jamais seca —
-          <span className="mt-1 block text-[#d8b4fe]">assim como meu amor.</span>
+          Uma rosa eterna, jamais secará
+          <span className="mt-1 block text-[#d8b4fe]">Assim como meu amor</span>
         </p>
       </footer>
     </main>
