@@ -99,3 +99,73 @@
     @apply bg-background text-foreground;
   }
 }
+
+@layer base {
+  :root {
+    /* Rosa ASCII palette — centralized */
+    --cream: #fdf5ee;
+    --cream-deep: #f7e7dc;
+    --blush: #f7cdd8;
+    --rose: #dd8398;
+    --rose-deep: #c2566f;
+    --wine: #6d203c;
+    --sage: #7f966a;
+    --glow: #fe5892;
+  }
+}
+
+@layer utilities {
+  .paper-grain {
+    opacity: 0.07;
+    mix-blend-mode: multiply;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+
+  .animate-breathe {
+    animation: breathe 11s ease-in-out infinite;
+  }
+
+  .animate-drift {
+    animation: drift 26s ease-in-out infinite;
+  }
+
+  .animate-fade-in {
+    animation: fadeIn 1.8s ease-out both;
+  }
+}
+
+@keyframes breathe {
+  0%,
+  100% {
+    opacity: 0.82;
+    transform: translate(-50%, -50%) scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.05);
+  }
+}
+
+@keyframes drift {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  35% {
+    transform: translate3d(14px, -26px, 0);
+  }
+  70% {
+    transform: translate3d(-10px, -12px, 0);
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
