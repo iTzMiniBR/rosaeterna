@@ -87,7 +87,7 @@ const Index = () => {
         <div className="pointer-events-none absolute left-1/2 top-4 z-10 -translate-x-1/2">
           <span
             key={remaining}
-            className="animate-pop block font-arial text-[2.4rem] font-semibold leading-none text-[#ff9ec8] sm:text-[3rem]"
+            className="animate-pop block font-arial text-[1.6rem] font-semibold leading-none text-[#ff9ec8] sm:text-[2rem]"
             style={{ textShadow: "0 0 22px rgba(255, 70, 150, 0.55)" }}
           >
             {remaining}

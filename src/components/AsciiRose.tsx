@@ -516,12 +516,14 @@ const AsciiRose = ({ className, onTap }: AsciiRoseProps) => {
         count: pointCount,
       } = cloud;
 
+      // narrow screens get a wider fit so the flower fills the phone viewport
+      const widthFit = width < 640 ? 0.94 : 0.68;
       const scale = Math.min(
-        (width * 0.62) / (2 * maxRadius),
-        (height * 0.7) / (2 * maxHeight),
+        (width * widthFit) / (2 * maxRadius),
+        (height * 0.74) / (2 * maxHeight),
       );
       const centerX = width * 0.5;
-      const centerY = height * 0.55;
+      const centerY = height * (width < 640 ? 0.5 : 0.55);
       const focal = 3.4;
       const spread = 0.3;
 
