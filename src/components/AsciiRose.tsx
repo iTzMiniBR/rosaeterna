@@ -68,38 +68,34 @@ const PETAL_COLORS = FLOWER_TONES.map(([hue, light]) =>
 );
 const LEAF_COLORS = buildRamp(LEAF_STOPS);
 
+/**
+ * Blooms live in the same model space as the rose cloud (head radius ~1), so
+ * the whole bouquet shares one rotation: dragging spins the bunch, not each
+ * flower in place.
+ */
 interface BloomSpec {
-  dx: number;
-  dy: number;
+  x: number;
+  y: number;
+  z: number;
   scale: number;
-  flip: number;
   tone: number;
-  /** depth bias: higher sits in front of the other blooms */
-  bias: number;
 }
 
 const BLOOMS_WIDE: BloomSpec[] = [
-  { dx: 0, dy: -0.07, scale: 1, flip: 1, tone: 2, bias: 0.1 },
-  { dx: -0.17, dy: -0.005, scale: 0.9, flip: -1, tone: 1, bias: 0.05 },
-  { dx: 0.17, dy: -0.005, scale: 0.9, flip: -1, tone: 3, bias: 0.05 },
-  { dx: -0.315, dy: 0.075, scale: 0.78, flip: 1, tone: 0, bias: 0.22 },
-  { dx: 0.315, dy: 0.075, scale: 0.78, flip: 1, tone: 4, bias: 0.22 },
+  { x: 0, y: -0.14, z: 0.62, scale: 1, tone: 2 },
+  { x: -0.62, y: 0.52, z: -0.32, scale: 0.88, tone: 1 },
+  { x: 0.64, y: 0.46, z: -0.4, scale: 0.85, tone: 3 },
+  { x: -1.32, y: -0.1, z: 0.14, scale: 0.8, tone: 0 },
+  { x: 1.3, y: -0.18, z: 0.04, scale: 0.78, tone: 4 },
 ];
 
 const BLOOMS_NARROW: BloomSpec[] = [
-  { dx: 0, dy: -0.05, scale: 1, flip: 1, tone: 2, bias: 0.08 },
-  { dx: -0.22, dy: 0.03, scale: 0.86, flip: -1, tone: 0, bias: 0.2 },
-  { dx: 0.22, dy: 0.03, scale: 0.86, flip: -1, tone: 4, bias: 0.2 },
+  { x: 0, y: -0.08, z: 0.5, scale: 1, tone: 2 },
+  { x: -0.7, y: 0.34, z: -0.28, scale: 0.86, tone: 0 },
+  { x: 0.72, y: 0.28, z: -0.34, scale: 0.84, tone: 4 },
 ];
 
-interface Bloom {
-  x: number;
-  y: number;
-  scale: number;
-  flip: number;
-  tone: number;
-  bias: number;
-}
+const MAX_BLOOMS = 5;
 
 const HEART_COLORS = ["#ff2f86", "#ff6aac", "#ffd6e6", "#ff0f6b", "#ff9ec8"];
 const DUST_COLORS = ["#ff9ec8", "#ffffff", "#ffd6e6", "#c9a6ff", "#ff6aac"];
@@ -184,19 +180,12 @@ const AsciiRose = ({ className }: AsciiRoseProps) => {
     let buckets = new Int32Array(0);
     const bucketCount = new Int32Array(18);
 
-    let blooms: Bloom[] = [];
-
-    const layoutBlooms = () => {
-      const spec = width >= 720 ? BLOOMS_WIDE : BLOOMS_NARROW;
-      blooms = spec.map((s) => ({
-        x: width * (0.5 + s.dx),
-        y: height * (0.5 + s.dy),
-        scale: s.scale,
-        flip: s.flip,
-        tone: s.tone,
-        bias: s.bias,
-      }));
-    };
+    // per frame, rotated bloom offsets (model space)
+    const bloomX = new Float32Array(MAX_BLOOMS);
+    const bloomY = new Float32Array(MAX_BLOOMS);
+    const bloomZ = new Float32Array(MAX_BLOOMS);
+    const bloomScale = new Float32Array(MAX_BLOOMS);
+    const bloomTone = new Uint8Array(MAX_BLOOMS);
 
     const dust: Dust[] = [];
 
@@ -244,7 +233,6 @@ const AsciiRose = ({ className }: AsciiRoseProps) => {
       toneBuf = new Uint8Array(cells);
       buckets = new Int32Array(18 * cells);
 
-      layoutBlooms();
       buildDust();
     };
 
@@ -364,12 +352,43 @@ const AsciiRose = ({ className }: AsciiRoseProps) => {
         count: pointCount,
       } = cloud;
 
+      const spec = width >= 720 ? BLOOMS_WIDE : BLOOMS_NARROW;
+      const bloomCount = spec.length;
+
+      // the bunch shares one orientation, so rotate the bloom offsets once and
+      // reuse them for every point
+      let halfW = 0.001;
+      let top = -Infinity;
+      let bottom = Infinity;
+
+      for (let f = 0; f < bloomCount; f++) {
+        const s = spec[f];
+        const ox1 = s.x * cosYaw + s.z * sinYaw;
+        const oz1 = s.z * cosYaw - s.x * sinYaw;
+        const oy2 = s.y * cosPitch - oz1 * sinPitch;
+        const oz2 = s.y * sinPitch + oz1 * cosPitch;
+        bloomX[f] = ox1 * cosRoll - oy2 * sinRoll;
+        bloomY[f] = ox1 * sinRoll + oy2 * cosRoll;
+        bloomZ[f] = oz2;
+        bloomScale[f] = s.scale;
+        bloomTone[f] = s.tone;
+
+        halfW = Math.max(halfW, Math.hypot(s.x, s.z) + s.scale * maxRadius);
+        top = Math.max(top, s.y + s.scale * maxHeight);
+        bottom = Math.min(bottom, s.y - s.scale * maxHeight);
+      }
+
+      const midY = (top + bottom) / 2;
+      const halfH = Math.max(0.001, (top - bottom) / 2);
       const baseScale = Math.min(
-        (width * (blooms.length > 3 ? 0.32 : 0.44)) / (2 * maxRadius),
-        (height * 0.72) / (2 * maxHeight),
+        (width * (bloomCount > 3 ? 0.33 : 0.36)) / halfW,
+        (height * 0.47) / halfH,
       );
+      const centerX = width * 0.5;
+      const centerY = height * 0.5 - midY * baseScale;
       const focal = 3.4;
       const spread = 0.3;
+      const pScale = baseScale * spread;
 
       ctx.clearRect(0, 0, width, height);
 
@@ -420,10 +439,6 @@ const AsciiRose = ({ className }: AsciiRoseProps) => {
         const xr = x1 * cosRoll - y2 * sinRoll;
         const yr = x1 * sinRoll + y2 * cosRoll;
 
-        const persp = focal / (focal - z2 * spread);
-        const ax = xr * persp * baseScale;
-        const ay = yr * persp * baseScale;
-
         const nx0 = nrm[i3];
         const ny0 = nrm[i3 + 1];
         const nz0 = nrm[i3 + 2];
@@ -443,31 +458,40 @@ const AsciiRose = ({ className }: AsciiRoseProps) => {
         );
 
         const m = mat[i];
+        // stems and leaves pull toward the bunch axis as they descend, so the
+        // base reads as one gathered bouquet instead of five separate plants
+        const conv =
+          m === 0
+            ? 1
+            : 0.12 + 0.88 * Math.min(1, Math.max(0, 1 + py));
 
-        for (let f = 0; f < blooms.length; f++) {
-          const b = blooms[f];
-          const sx = b.x + ax * b.scale * b.flip;
+        for (let f = 0; f < bloomCount; f++) {
+          const sc = bloomScale[f];
+          const wx = xr * sc + bloomX[f] * conv;
+          const wy = yr * sc + bloomY[f];
+          const wz = z2 * sc + bloomZ[f] * conv;
+
+          const persp = focal / (focal - wz * pScale);
+          const sx = centerX + wx * baseScale * persp;
           if (sx < 0 || sx >= width) continue;
-          const sy = b.y - ay * b.scale;
+          const sy = centerY - wy * baseScale * persp;
           if (sy < 0 || sy >= height) continue;
 
           const cell = ((sy / cellH) | 0) * cols + ((sx / cellW) | 0);
 
           // z-buffer: only the frontmost surface slab of a cell survives, so
-          // the stem/leaves can never bleed through the petals and the blooms
-          // layer in a fixed order around the bouquet center
-          const bz = z2 + b.bias;
+          // the stem/leaves can never bleed through the petals
           const cellZ = depthBuf[cell];
-          if (bz > cellZ + Z_TOL) {
-            depthBuf[cell] = bz;
+          if (wz > cellZ + Z_TOL) {
+            depthBuf[cell] = wz;
             count[cell] = 1;
             shade[cell] = value;
-            toneBuf[cell] = b.tone;
+            toneBuf[cell] = bloomTone[f];
             matCount[cell * 3] = 0;
             matCount[cell * 3 + 1] = 0;
             matCount[cell * 3 + 2] = 0;
             matCount[cell * 3 + m] = 1;
-          } else if (bz >= cellZ - Z_TOL) {
+          } else if (wz >= cellZ - Z_TOL) {
             count[cell]++;
             shade[cell] += value;
             matCount[cell * 3 + m]++;
