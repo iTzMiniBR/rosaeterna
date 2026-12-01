@@ -85,10 +85,10 @@ const Index = () => {
       {/* click counter — top centre */}
       {clicks > 0 && !letterOpen && (
         <div className="pointer-events-none absolute left-1/2 top-5 z-10 -translate-x-1/2">
-          <div className="grid h-11 w-11 place-items-center rounded-full border border-[#ff9ec8]/45 bg-[#170a26]/85 shadow-[0_10px_30px_-12px_rgba(255,60,140,0.7)] backdrop-blur-sm">
+          <div className="grid h-16 w-16 place-items-center rounded-full bg-[#170a26]/85 shadow-[0_10px_30px_-12px_rgba(255,60,140,0.7)] backdrop-blur-sm sm:h-20 sm:w-20">
             <span
               key={remaining}
-              className="animate-pop font-arial text-[1.05rem] font-semibold leading-none text-[#ff9ec8]"
+              className="animate-pop font-arial text-[1.9rem] font-semibold leading-none text-[#ff9ec8] sm:text-[2.4rem]"
             >
               {remaining}
             </span>
