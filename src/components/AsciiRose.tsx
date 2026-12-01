@@ -386,9 +386,8 @@ const AsciiRose = ({ className }: AsciiRoseProps) => {
       );
       const centerX = width * 0.5;
       const centerY = height * 0.5 - midY * baseScale;
-      const focal = 3.4;
-      const spread = 0.3;
-      const pScale = baseScale * spread;
+      const focal = 6;
+      const spread = 0.42;
 
       ctx.clearRect(0, 0, width, height);
 
@@ -471,7 +470,7 @@ const AsciiRose = ({ className }: AsciiRoseProps) => {
           const wy = yr * sc + bloomY[f];
           const wz = z2 * sc + bloomZ[f] * conv;
 
-          const persp = focal / (focal - wz * pScale);
+          const persp = focal / (focal - wz * spread);
           const sx = centerX + wx * baseScale * persp;
           if (sx < 0 || sx >= width) continue;
           const sy = centerY - wy * baseScale * persp;
