@@ -49,7 +49,7 @@ const buildRamp = (stops: [number, number, number][]): string[][] =>
 const PETAL_COLORS = buildRamp(PETAL_STOPS);
 const LEAF_COLORS = buildRamp(LEAF_STOPS);
 
-const HEART_COLORS = ["#ff2f86", "#ff6aac", "#ffd6e6", "#ff0f6b", "#ff9ec8"];
+const HEART_COLORS = ["#ffb3d1", "#ffc9de", "#ffa3c7", "#ffdcea", "#ff8fbb"];
 const DUST_COLORS = ["#ff9ec8", "#ffffff", "#ffd6e6", "#c9a6ff", "#ff6aac"];
 const DUST_GLYPHS = ["+", "-", "*", ".", ":", "=", "/", "<", ">", "|"];
 
@@ -98,6 +98,18 @@ interface Dust {
   color: string;
   glyph: string;
 }
+
+/** one-click ripple that makes petals and leaves sway */
+interface Sway {
+  x: number;
+  y: number;
+  born: number;
+  amp: number;
+  radius: number;
+  decay: number;
+}
+
+const SWAY_LIFE = 1.6;
 
 interface AsciiRoseProps {
   className?: string;
@@ -181,6 +193,16 @@ const AsciiRose = ({ className }: AsciiRoseProps) => {
 
     resize();
 
+    // rose silhouette test against the last rendered frame (the occupancy grid
+    // is only cleared inside the render loop)
+    const roseAt = (x: number, y: number) => {
+      const c = (x / cellW) | 0;
+      const r = (y / cellH) | 0;
+      return (
+        c >= 0 && c < cols && r >= 0 && r < rows && count[r * cols + c] > 0
+      );
+    };
+
     let yaw = 0.5;
     let pitch = BASE_PITCH;
     let yawVel = 0;
@@ -191,25 +213,27 @@ const AsciiRose = ({ className }: AsciiRoseProps) => {
     let lastY = 0;
 
     const hearts: Heart[] = [];
+    const sways: Sway[] = [];
 
-    const spawnBurst = (x: number, y: number, total = 13) => {
+    const spawnBurst = (x: number, y: number, total = 24) => {
       for (let i = 0; i < total; i++) {
         const ang = (i / total) * Math.PI * 2 + Math.random() * 0.7;
-        const speed = 55 + Math.random() * 115;
+        const speed = 95 + Math.random() * 185;
+        const away = 12 + Math.random() * 30;
         hearts.push({
-          x,
-          y,
+          x: x + Math.cos(ang) * away,
+          y: y + Math.sin(ang) * away,
           vx: Math.cos(ang) * speed,
-          vy: Math.sin(ang) * speed * 0.82 - 42,
-          age: -Math.random() * 0.12,
-          life: 0.85 + Math.random() * 0.75,
+          vy: Math.sin(ang) * speed * 0.82 - 46,
+          age: -Math.random() * 0.2,
+          life: 1.15 + Math.random() * 0.9,
           size: 2.6 + Math.random() * 1.5,
           rot: (Math.random() - 0.5) * 0.8,
           rotV: (Math.random() - 0.5) * 2.4,
           color: HEART_COLORS[Math.floor(Math.random() * HEART_COLORS.length)],
         });
       }
-      if (hearts.length > 52) hearts.splice(0, hearts.length - 52);
+      if (hearts.length > 96) hearts.splice(0, hearts.length - 96);
     };
 
     const onPointerDown = (event: PointerEvent) => {
@@ -244,7 +268,20 @@ const AsciiRose = ({ className }: AsciiRoseProps) => {
       }
       if (moved < 9 && performance.now() - downAt < 600) {
         const rect = canvas.getBoundingClientRect();
-        spawnBurst(event.clientX - rect.left, event.clientY - rect.top);
+        const lx = event.clientX - rect.left;
+        const ly = event.clientY - rect.top;
+        spawnBurst(lx, ly);
+        if (roseAt(lx, ly)) {
+          sways.push({
+            x: lx,
+            y: ly,
+            born: elapsed,
+            amp: Math.max(4, cellW * 1.6),
+            radius: Math.max(90, Math.min(width, height) * 0.34),
+            decay: 1,
+          });
+          if (sways.length > 6) sways.shift();
+        }
       }
     };
 
@@ -268,7 +305,7 @@ const AsciiRose = ({ className }: AsciiRoseProps) => {
 
       if (!greeted && elapsed > 1.1) {
         greeted = true;
-        spawnBurst(width * 0.5, height * 0.42, 18);
+        spawnBurst(width * 0.5, height * 0.42, 28);
       }
 
       if (dragging) {
@@ -306,16 +343,18 @@ const AsciiRose = ({ className }: AsciiRoseProps) => {
 
       ctx.clearRect(0, 0, width, height);
 
-      // the previous frame's occupancy grid is still intact here, so it doubles
-      // as a mask that keeps background dust from showing through the flower
-      const roseAt = (x: number, y: number) => {
-        const c = (x / cellW) | 0;
-        const r = (y / cellH) | 0;
-        return (
-          c >= 0 && c < cols && r >= 0 && r < rows && count[r * cols + c] > 0
-        );
-      };
+      for (let i = sways.length - 1; i >= 0; i--) {
+        const s = sways[i];
+        const age = elapsed - s.born;
+        if (age > SWAY_LIFE) {
+          sways.splice(i, 1);
+          continue;
+        }
+        s.decay = Math.exp(-2.4 * age);
+      }
 
+      // the previous frame's occupancy grid is still intact here, so it doubles
+      // as a mask that keeps background dust from showing through the flower.
       // ---- background dust ------------------------------------------------
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
@@ -374,9 +413,31 @@ const AsciiRose = ({ className }: AsciiRoseProps) => {
         const yr = x1 * sinRoll + y2 * cosRoll;
 
         const persp = focal / (focal - z2 * spread);
-        const sx = centerX + xr * scale * persp;
+        let sx = centerX + xr * scale * persp;
+        let sy = centerY - yr * scale * persp;
+
+        // petals (0) and leaves (2) ride a decaying radial ripple after a click
+        if (sways.length && mat[i] !== 1) {
+          for (let k = 0; k < sways.length; k++) {
+            const s = sways[k];
+            const ddx = sx - s.x;
+            const ddy = sy - s.y;
+            const dist2 = ddx * ddx + ddy * ddy;
+            if (dist2 > s.radius * s.radius) continue;
+            const dist = Math.sqrt(dist2) || 1;
+            const falloff = 1 - dist / s.radius;
+            const wave =
+              Math.sin(elapsed * 15 - dist * 0.06) *
+              s.amp *
+              falloff *
+              falloff *
+              s.decay;
+            sx += (ddx / dist) * wave;
+            sy += (ddy / dist) * wave;
+          }
+        }
+
         if (sx < 0 || sx >= width) continue;
-        const sy = centerY - yr * scale * persp;
         if (sy < 0 || sy >= height) continue;
 
         const cell = ((sy / cellH) | 0) * cols + ((sx / cellW) | 0);
@@ -585,19 +646,19 @@ const AsciiRose = ({ className }: AsciiRoseProps) => {
         const unit = size * 0.62;
 
         ctx.save();
-        ctx.globalAlpha = Math.max(0, Math.min(1, fade));
+        ctx.globalAlpha = Math.max(0, Math.min(1, fade)) * 0.9;
         ctx.translate(h.x, h.y);
         ctx.rotate(h.rot);
 
-        const glow = ctx.createRadialGradient(0, 0, 0, 0, 0, size * 2.2);
-        glow.addColorStop(0, "rgba(255, 90, 160, 0.32)");
-        glow.addColorStop(1, "rgba(255, 90, 160, 0)");
+        const glow = ctx.createRadialGradient(0, 0, 0, 0, 0, size * 2.4);
+        glow.addColorStop(0, "rgba(255, 160, 200, 0.22)");
+        glow.addColorStop(1, "rgba(255, 160, 200, 0)");
         ctx.fillStyle = glow;
         ctx.beginPath();
-        ctx.arc(0, 0, size * 2.2, 0, Math.PI * 2);
+        ctx.arc(0, 0, size * 2.4, 0, Math.PI * 2);
         ctx.fill();
 
-        ctx.font = `700 ${size.toFixed(1)}px ${FONT}`;
+        ctx.font = `500 ${size.toFixed(1)}px ${FONT}`;
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
         ctx.fillStyle = h.color;
