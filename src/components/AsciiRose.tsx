@@ -203,7 +203,7 @@ const AsciiRose = ({ className }: AsciiRoseProps) => {
           vy: Math.sin(ang) * speed * 0.82 - 42,
           age: -Math.random() * 0.12,
           life: 0.85 + Math.random() * 0.75,
-          size: 4.2 + Math.random() * 2.8,
+          size: 2.6 + Math.random() * 1.5,
           rot: (Math.random() - 0.5) * 0.8,
           rotV: (Math.random() - 0.5) * 2.4,
           color: HEART_COLORS[Math.floor(Math.random() * HEART_COLORS.length)],
@@ -306,6 +306,16 @@ const AsciiRose = ({ className }: AsciiRoseProps) => {
 
       ctx.clearRect(0, 0, width, height);
 
+      // the previous frame's occupancy grid is still intact here, so it doubles
+      // as a mask that keeps background dust from showing through the flower
+      const roseAt = (x: number, y: number) => {
+        const c = (x / cellW) | 0;
+        const r = (y / cellH) | 0;
+        return (
+          c >= 0 && c < cols && r >= 0 && r < rows && count[r * cols + c] > 0
+        );
+      };
+
       // ---- background dust ------------------------------------------------
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
@@ -320,6 +330,17 @@ const AsciiRose = ({ className }: AsciiRoseProps) => {
         }
         if (d.x < -14) d.x = width + 14;
         else if (d.x > width + 14) d.x = -14;
+
+        const r0 = d.size * 0.5;
+        if (
+          roseAt(d.x, d.y) ||
+          roseAt(d.x - r0, d.y) ||
+          roseAt(d.x + r0, d.y) ||
+          roseAt(d.x, d.y - r0) ||
+          roseAt(d.x, d.y + r0)
+        ) {
+          continue;
+        }
 
         const twinkle = 0.5 + 0.5 * Math.sin(d.phase);
         ctx.globalAlpha = 0.12 + 0.44 * twinkle;
@@ -557,25 +578,28 @@ const AsciiRose = ({ className }: AsciiRoseProps) => {
         const p = h.age / h.life;
         const fade =
           p < 0.12 ? p / 0.12 : Math.pow(1 - (p - 0.12) / 0.88, 1.35);
-        const grow = 0.5 + 0.75 * Math.pow(Math.min(1, p * 4), 0.65);
+        const grow = 0.62 + 0.45 * Math.pow(Math.min(1, p * 4), 0.65);
         const size = h.size * grow;
-        const cw = size * 0.58;
-        const ch = size * 0.88;
+        // square cell so the 7x7 sprite keeps its proportions instead of
+        // being stretched vertically
+        const unit = size * 0.62;
 
         ctx.save();
         ctx.globalAlpha = Math.max(0, Math.min(1, fade));
         ctx.translate(h.x, h.y);
         ctx.rotate(h.rot);
 
-        const glow = ctx.createRadialGradient(0, 0, 0, 0, 0, size * 2.6);
-        glow.addColorStop(0, "rgba(255, 90, 160, 0.35)");
+        const glow = ctx.createRadialGradient(0, 0, 0, 0, 0, size * 2.2);
+        glow.addColorStop(0, "rgba(255, 90, 160, 0.32)");
         glow.addColorStop(1, "rgba(255, 90, 160, 0)");
         ctx.fillStyle = glow;
         ctx.beginPath();
-        ctx.arc(0, 0, size * 2.6, 0, Math.PI * 2);
+        ctx.arc(0, 0, size * 2.2, 0, Math.PI * 2);
         ctx.fill();
 
         ctx.font = `700 ${size.toFixed(1)}px ${FONT}`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
         ctx.fillStyle = h.color;
 
         for (let r = 0; r < heart.rows; r++) {
@@ -584,8 +608,8 @@ const AsciiRose = ({ className }: AsciiRoseProps) => {
             if (!glyph) continue;
             ctx.fillText(
               glyph,
-              (c - heart.cols / 2 + 0.5) * cw,
-              (r - heart.rows / 2 + 0.5) * ch,
+              (c - heart.cols / 2 + 0.5) * unit,
+              (r - heart.rows / 2 + 0.5) * unit,
             );
           }
         }
