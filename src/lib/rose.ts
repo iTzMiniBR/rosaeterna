@@ -12,12 +12,12 @@ export interface RoseCloud {
   count: number;
 }
 
-const PETAL_PU = 22;
-const PETAL_PV = 20;
+const PETAL_PU = 28;
+const PETAL_PV = 26;
 const STEM_SEG = 80;
 const STEM_RING = 9;
-const LEAF_U = 20;
-const LEAF_V = 13;
+const LEAF_U = 26;
+const LEAF_V = 18;
 
 interface PetalOptions {
   ang: number;

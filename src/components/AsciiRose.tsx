@@ -52,7 +52,7 @@ const BASE_PITCH = 0.44;
 const Z_TOL = 0.1;
 const EDGE_JUMP = 0.08;
 const OUTLINE_COLOR = "#000000";
-const OUTLINE_SCALE = 0.26;
+const OUTLINE_SCALE = 0.34;
 
 interface Heart {
   x: number;
@@ -142,9 +142,9 @@ const AsciiRose = ({ className }: AsciiRoseProps) => {
       canvas.height = Math.round(height * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-      cellW = Math.min(12, Math.max(5.2, width / 104));
+      cellW = Math.min(8, Math.max(3.6, width / 150));
       cellH = cellW * 1.45;
-      fontSize = cellW / 0.58;
+      fontSize = cellW / 0.6;
       cols = Math.max(1, Math.ceil(width / cellW));
       rows = Math.max(1, Math.ceil(height / cellH));
 
