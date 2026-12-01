@@ -1,5 +1,4 @@
 import AsciiRose from "@/components/AsciiRose";
-import { PixelDivider, PixelSprig } from "@/components/PixelVine";
 
 const DRIFT = [
   { char: "+", left: "8%", top: "72%", delay: "0s", duration: "22s", size: "text-xl" },
@@ -50,43 +49,10 @@ const Index = () => {
         }}
       />
 
-      {/* pixel vines framing the corners */}
-      <div className="pointer-events-none absolute left-2 top-1 opacity-40 [--px:1.6px] sm:[--px:2px] md:[--px:2.3px]">
-        <PixelSprig color="#ff9ec8" className="rotate-[132deg]" delay={700} />
-      </div>
-      <div className="pointer-events-none absolute bottom-1 right-2 opacity-40 [--px:1.6px] sm:[--px:2px] md:[--px:2.3px]">
-        <PixelSprig color="#c9a7ff" className="rotate-[-48deg]" delay={820} />
-      </div>
-
-      {/* title — top right */}
-      <header className="pointer-events-none absolute right-4 top-6 flex flex-col items-end gap-3 text-right sm:right-8 sm:top-8 md:right-12 md:top-10 md:gap-4">
-        <div className="opacity-70 [--px:1.6px] sm:[--px:2px] md:[--px:2.4px]">
-          <PixelDivider color="#ff9ec8" delay={120} />
-        </div>
-
-        <h1
-          className="animate-pixel-in font-arial text-[1.05rem] font-light leading-[1.3] tracking-[0.14em] text-[#ffe6f3] sm:text-[1.35rem] md:text-[1.7rem] lg:text-[2rem]"
-          style={{ animationDelay: "160ms", textShadow: "0 0 26px rgba(255, 70, 150, 0.35)" }}
-        >
-          Uma Flor
-          <span className="mt-1 block font-normal tracking-[0.16em] text-[#ff9ec8]">
-            para uma Rosa
-          </span>
-        </h1>
-
-        <div className="opacity-90 [--px:1.8px] sm:[--px:2.3px] md:[--px:2.8px]">
-          <PixelDivider color="#ff9ec8" delay={320} />
-        </div>
-      </header>
-
-      {/* verse — bottom left */}
-      <footer className="pointer-events-none absolute bottom-6 left-4 flex flex-col gap-3 sm:bottom-9 sm:left-8 md:bottom-11 md:left-12 md:gap-4">
-        <div className="opacity-90 [--px:1.6px] sm:[--px:2px] md:[--px:2.4px]">
-          <PixelDivider color="#ff9ec8" delay={460} />
-        </div>
-
+      {/* verse — bottom centre */}
+      <footer className="pointer-events-none absolute bottom-6 left-1/2 flex w-full max-w-[26rem] -translate-x-1/2 flex-col items-center gap-2 px-6 text-center sm:bottom-9 md:bottom-12">
         <p
-          className="animate-pixel-in max-w-[15rem] font-arial text-[0.75rem] leading-[1.7] tracking-[0.1em] text-[#ffe6f3]/85 sm:max-w-[19rem] sm:text-[0.9rem] md:max-w-[24rem] md:text-[1rem]"
+          className="animate-pixel-in font-arial text-[0.75rem] leading-[1.7] tracking-[0.1em] text-[#ffe6f3]/85 sm:text-[0.9rem] md:text-[1rem]"
           style={{ animationDelay: "420ms", textShadow: "0 0 20px rgba(255, 70, 150, 0.28)" }}
         >
           Rosa eterna, jamais seca —
