@@ -41,12 +41,13 @@ export const VineDivider = ({ className = "", delay = 0 }: OrnamentProps) => {
   return (
     <svg
       viewBox="0 0 160 16"
-      className={className}
+      className={`vine-glow ${className}`}
       aria-hidden
       fill="none"
       stroke="currentColor"
-      strokeWidth="0.95"
+      strokeWidth="1.9"
       strokeLinecap="round"
+      strokeLinejoin="round"
       style={vineDelay(delay)}
     >
       <g className="vine-leaf" fill="currentColor" stroke="none">
@@ -63,12 +64,13 @@ export const VineSprig = ({ className = "", delay = 0 }: OrnamentProps) => {
   return (
     <svg
       viewBox="0 0 26 64"
-      className={className}
+      className={`vine-glow ${className}`}
       aria-hidden
       fill="none"
       stroke="currentColor"
-      strokeWidth="0.95"
+      strokeWidth="1.9"
       strokeLinecap="round"
+      strokeLinejoin="round"
       style={vineDelay(delay)}
     >
       <path className="vine-line" d="M13 2C13 15 19 21 16.6 32 14.4 43 6.4 45 6.4 55" />
