@@ -357,10 +357,16 @@ const AsciiRose = ({ className, onTap }: AsciiRoseProps) => {
     // tablets sit between phone and desktop: they get a mid pixel ratio, a
     // coarser grid and no browser drop-shadow, which is what kills their fps
     let quality = 1;
-    let engineDpr = 1;
-    let heavy = false;
     let smoothedMs = 16;
     let slowFrames = 0;
+
+    // third-res bloom buffer: the bright glyphs are re-drawn tiny here and then
+    // upscaled with an additive pass, which reads as a soft glow everywhere
+    // without a single shadowBlur call
+    const BLOOM_DIV = 3;
+    const bloomLayer = document.createElement("canvas");
+    let bloomScale = 1;
+    const bctx = bloomLayer.getContext("2d");
 
     // half-res baked fog: cheap to sample, invisible at this softness
     const fogLayer = document.createElement("canvas");
@@ -397,7 +403,6 @@ const AsciiRose = ({ className, onTap }: AsciiRoseProps) => {
       const narrow = width < 640;
       const cap = narrow ? 1.5 : width < 1280 ? 1.5 : 2;
       const dpr = Math.min(window.devicePixelRatio || 1, cap);
-      engineDpr = dpr;
       canvas.width = Math.round(width * dpr);
       canvas.height = Math.round(height * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -423,6 +428,14 @@ const AsciiRose = ({ className, onTap }: AsciiRoseProps) => {
       depthBuf = new Float32Array(cells);
       edgeBuf = new Uint8Array(cells);
       buckets = new Int32Array(18 * cells);
+
+      const bw = Math.max(1, Math.round(width / BLOOM_DIV));
+      const bh = Math.max(1, Math.round(height / BLOOM_DIV));
+      if (bloomLayer.width !== bw || bloomLayer.height !== bh) {
+        bloomLayer.width = bw;
+        bloomLayer.height = bh;
+      }
+      bloomScale = bw / width;
 
       buildBackdrop();
       buildFog();
@@ -559,7 +572,6 @@ const AsciiRose = ({ className, onTap }: AsciiRoseProps) => {
       else slowFrames = Math.max(0, slowFrames - 1);
       if (slowFrames > 40 && quality < 2.2 && cellW < 8.9) {
         quality *= 1.2;
-        heavy = true;
         slowFrames = 0;
         resize();
       }
@@ -861,7 +873,7 @@ const AsciiRose = ({ className, onTap }: AsciiRoseProps) => {
 
       // draws every cell of one brightness bucket, varying the hue variant per
       // cell so neighbouring glyphs never share the exact same color
-      const drawBucket = (key: number) => {
+      const drawBucket = (target: CanvasRenderingContext2D, key: number) => {
         const total = bucketCount[key];
         if (total === 0) return;
         const level = key % 9;
@@ -874,32 +886,45 @@ const AsciiRose = ({ className, onTap }: AsciiRoseProps) => {
           const v = (cell * 7 + c * 3 + level) % VARIANTS;
           if (v !== variant) {
             variant = v;
-            ctx.fillStyle = levelRamp[v];
+            target.fillStyle = levelRamp[v];
           }
-          ctx.fillText(RAMP[level], c * cellW, ((cell / cols) | 0) * cellH);
+          target.fillText(RAMP[level], c * cellW, ((cell / cols) | 0) * cellH);
         }
       };
 
-      // bloom pass: the brightest glyphs glow. Per-glyph shadowBlur is far too
-      // expensive on phone/tablet GPUs, so it only runs when the canvas pixel
-      // budget is small enough to stay smooth.
-      const bloomFrom = width >= 1280 ? 6 : 7;
-      const bloomOn =
-        !heavy && width >= 760 && width * engineDpr <= 3200;
-      if (bloomOn) {
-        ctx.save();
-        ctx.shadowBlur = Math.max(7, cellW * 1.1);
+      // bloom underneath the petals: the bright buckets are re-drawn into the
+      // tiny buffer, upscaled additively, so every device gets the same glow
+      if (bctx) {
+        bctx.setTransform(1, 0, 0, 1, 0, 0);
+        bctx.clearRect(0, 0, bloomLayer.width, bloomLayer.height);
+        bctx.setTransform(bloomScale, 0, 0, bloomScale, 0, 0);
+        bctx.font = `600 ${fontSize.toFixed(1)}px ${FONT}`;
+        bctx.textAlign = "left";
+        bctx.textBaseline = "top";
+
         for (let key = 0; key < 18; key++) {
-          if (key % 9 < bloomFrom) continue;
-          ctx.shadowColor =
-            key < 9 ? "rgba(255, 55, 145, 0.9)" : "rgba(80, 240, 130, 0.85)";
-          drawBucket(key);
+          if (key % 9 < 6) continue;
+          drawBucket(bctx, key);
         }
+
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+        ctx.globalAlpha = 0.5;
+        ctx.drawImage(bloomLayer, 0, 0, width, height);
+        // second, wider pass pushes the halo a few pixels outward
+        ctx.globalAlpha = 0.32;
+        ctx.drawImage(
+          bloomLayer,
+          -width * 0.02,
+          -height * 0.02,
+          width * 1.04,
+          height * 1.04,
+        );
         ctx.restore();
       }
 
       for (let key = 0; key < 18; key++) {
-        drawBucket(key);
+        drawBucket(ctx, key);
       }
 
       // ---- black ascii outlines between petals ---------------------------
