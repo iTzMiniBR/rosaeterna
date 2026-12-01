@@ -136,7 +136,7 @@ const AsciiRose = ({ className }: AsciiRoseProps) => {
     const buildDust = () => {
       dust.length = 0;
       const total = Math.round(
-        Math.min(150, Math.max(50, (width * height) / 9000)),
+        Math.min(460, Math.max(160, (width * height) / 3000)),
       );
       for (let i = 0; i < total; i++) {
         dust.push({
@@ -322,7 +322,7 @@ const AsciiRose = ({ className }: AsciiRoseProps) => {
         else if (d.x > width + 14) d.x = -14;
 
         const twinkle = 0.5 + 0.5 * Math.sin(d.phase);
-        ctx.globalAlpha = 0.16 + 0.5 * twinkle;
+        ctx.globalAlpha = 0.12 + 0.44 * twinkle;
         ctx.fillStyle = d.color;
         ctx.font = `${d.size.toFixed(1)}px ${FONT}`;
         ctx.fillText(d.glyph, d.x, d.y);
