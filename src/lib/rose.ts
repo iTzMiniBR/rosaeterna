@@ -229,15 +229,14 @@ export function buildRose(): RoseCloud {
   }
 
   // ---- stem ---------------------------------------------------------------
-  // a thicker, gently twisting stalk with three lengthwise ribs and a flare at
-  // the cut end, so it reads as a stem instead of a dashed line
+  // slim stalk: thin at the flower end, a touch wider at the cut, with a light
+  // leafless curve so it reads as a stem without competing with the bloom
   for (let s = 0; s < STEM_SEG; s++) {
     const f = s / (STEM_SEG - 1);
-    const sx = 0.13 * Math.sin(f * 2.1) - 0.01 + 0.025 * Math.sin(f * 5.4 + 0.8);
-    const sy = 0.1 * Math.cos(f * 1.7) - 0.04;
-    const sz = -0.3 - 2.0 * f;
-    const flare = 1 + 0.32 * smoothstep(0.94, 1, f) + 0.12 * smoothstep(0.86, 0.94, f);
-    const thick = 0.075 * (1 - 0.3 * f) * flare;
+    const sx = 0.1 * Math.sin(f * 2.05) - 0.005 + 0.018 * Math.sin(f * 5.4 + 0.8);
+    const sy = 0.075 * Math.cos(f * 1.7) - 0.03;
+    const sz = -0.3 - 1.95 * f;
+    const thick = 0.04 * (1 - 0.22 * f) * (1 + 0.16 * smoothstep(0.9, 1, f));
     for (let k = 0; k < STEM_RING; k++) {
       const a = (k / STEM_RING) * Math.PI * 2;
       const rib = 0.5 + 0.5 * Math.cos(a * 3 + f * 3.2);
@@ -249,7 +248,7 @@ export function buildRose(): RoseCloud {
         Math.sin(a),
         0,
         1,
-        0.5 + 0.16 * rib + 0.1 * (1 - f),
+        0.52 + 0.1 * rib + 0.08 * (1 - f),
         0,
       );
     }
