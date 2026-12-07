@@ -3,11 +3,11 @@ export interface RoseCloud {
   pos: Float32Array;
   /** xyz unit normals, world space */
   nrm: Float32Array;
-  /** baked shading: ambient occlusion plus petal rim engraving (0..1) */
+  /** baked shading: ambient occlusion, rim light and vein shading (0..~1.3) */
   tone: Float32Array;
   /** 0 = petal, 1 = stem, 2 = leaf/sepals */
   mat: Uint8Array;
-  /** 0 = stem, 1..32 = one id per petal, 33..37 = sepals, 40+ = leaves */
+  /** 0 = stem, 1..26 = one id per petal, 30..34 = sepals, 40+ = leaves */
   group: Uint8Array;
   maxRadius: number;
   maxHeight: number;
@@ -17,10 +17,10 @@ export interface RoseCloud {
 const PETAL_PU = 24;
 const PETAL_PV = 22;
 const PETAL_STEPS = 64;
-const STEM_SEG = 72;
+const STEM_SEG = 64;
 const STEM_RING = 8;
-const LEAF_U = 24;
-const LEAF_V = 16;
+const LEAF_U = 22;
+const LEAF_V = 14;
 
 const GOLDEN_ANGLE = 2.399963;
 
@@ -31,14 +31,13 @@ interface PetalOptions {
   wid: number;
   /** lean from vertical at the base of the petal */
   tilt0: number;
-  /** extra lean accumulated toward the tip (negative curls inward) */
+  /** extra lean accumulated toward the tip */
   curl: number;
   z0: number;
   cup: number;
   ruffle: number;
   /** 0 = red petal, 2 = green sepal */
   mat: 0 | 2;
-  /** unique id so the renderer can move this petal on its own */
   group: number;
 }
 
@@ -48,8 +47,8 @@ function smoothstep(a: number, b: number, x: number): number {
 }
 
 /**
- * Stylized 3D rose as a point cloud: a spiral of cupped petals that opens from
- * a tight bud, reflexed outer petals, sepals, a stem and foliage.
+ * Stylized 3D rose: a tight spiral of tall, deeply cupped petals that flare
+ * only near their rims, small sepals, a slender stem and three leaves.
  * Generated in z-up space, emitted as y-up world space.
  */
 export function buildRose(): RoseCloud {
@@ -88,8 +87,7 @@ export function buildRose(): RoseCloud {
 
   // ---- petals -------------------------------------------------------------
   const petal = (o: PetalOptions) => {
-    // the midrib is an arc whose lean grows along the petal, so the surface
-    // starts near vertical and curls outward (or inward) toward the tip
+    // midrib: an arc that hugs the axis and only bends outward near its tip
     const rs = new Float32Array(PETAL_STEPS + 1);
     const zs = new Float32Array(PETAL_STEPS + 1);
     const ds = o.len / PETAL_STEPS;
@@ -99,9 +97,7 @@ export function buildRose(): RoseCloud {
       rs[k] = rr;
       zs[k] = zz;
       const u = k / PETAL_STEPS;
-      // petals stay close to vertical and only flare near the tip, which is
-      // what keeps the bloom tight instead of splaying flat like a daisy
-      const tilt = o.tilt0 + o.curl * Math.pow(u, 2.3);
+      const tilt = o.tilt0 + o.curl * Math.pow(u, 2.6);
       rr += Math.sin(tilt) * ds;
       zz += Math.cos(tilt) * ds;
     }
@@ -114,25 +110,22 @@ export function buildRose(): RoseCloud {
     };
 
     const surface = (u: number, v: number): [number, number, number] => {
-      const clamped = Math.min(1, Math.max(0.001, u));
-      // petals are narrow where they attach and stay broad up to a rounded tip;
-      // sepals taper to a point instead
+      const s = Math.min(1, Math.max(0.001, u));
+      // narrow where the petal attaches, broad and rounded at the rim
       const spread =
         o.mat === 2
-          ? Math.pow(clamped, 0.5) *
-            Math.pow(Math.sin(Math.PI * Math.pow(clamped, 0.9)), 0.85)
-          : Math.pow(clamped, 0.45) *
-            Math.pow(Math.sin(Math.PI * Math.pow(clamped, 0.55)), 0.35);
+          ? Math.pow(s, 0.5) *
+            Math.pow(Math.sin(Math.PI * Math.pow(s, 0.9)), 0.85)
+          : Math.pow(s, 0.42) *
+            Math.pow(Math.sin(Math.PI * Math.pow(s, 0.5)), 0.3);
       const halfW = o.wid * spread;
-      const [r, z] = at(clamped);
-      const across = v * halfW;
-      // wrapping the lateral offset around the axis is what makes the petal
-      // cup against the bud instead of sticking out as a flat ribbon
-      const phi = o.ang + (across / Math.max(0.16, r)) * 1.08;
-      // cupped edges plus a soft ruffle along the rim, like a real rose
-      const cup = o.cup * halfW * v * v * (1 - 0.3 * clamped);
-      const ruffle =
-        o.ruffle * o.len * Math.sin(clamped * 7.5 + v * 2.2) * v * v;
+      const [r, z] = at(s);
+      // the petal wraps around the axis: its lateral offset turns into an arc,
+      // which is what makes it a cupped shell instead of a flat blade
+      const span = Math.min(1.15, (halfW / Math.max(0.18, r)) * 1.2);
+      const phi = o.ang + v * span;
+      const cup = o.cup * halfW * v * v;
+      const ruffle = o.ruffle * o.len * Math.sin(s * 6.5 + v * 2.4) * v * v;
       return [Math.cos(phi) * r, Math.sin(phi) * r, z + cup + ruffle];
     };
 
@@ -166,77 +159,80 @@ export function buildRose(): RoseCloud {
           nZ = -nZ;
         }
 
-        const rim = smoothstep(0.62, 0.98, Math.abs(v));
+        const rim = smoothstep(0.5, 1, Math.abs(v));
         const tipness = smoothstep(0.86, 1, u);
-        const engrave = (1 - 0.46 * rim) * (1 - 0.3 * tipness);
         const radial = Math.sqrt(p[0] * p[0] + p[1] * p[1]);
-        const ao = 0.44 + 0.56 * Math.min(1, radial / 1.15);
-        const matTone = o.mat === 2 ? 0.9 : 1;
 
-        emit(
-          p[0],
-          p[1],
-          p[2],
-          nX,
-          nY,
-          nZ,
-          o.mat,
-          ao * engrave * matTone,
-          o.group,
-        );
+        let value: number;
+        if (o.mat === 2) {
+          value = 0.5 * (1 - 0.25 * rim) * (0.85 + 0.3 * u);
+        } else {
+          // deep shade near the axis, bright rim so petals read as separate
+          // shells instead of one pink mass; the per-petal wobble keeps
+          // neighbouring petals from sharing the same value
+          const ao = 0.42 + 0.58 * Math.min(1, radial / 0.7);
+          const wobble = 0.88 + 0.2 * (((o.group * 7) % 5) / 4);
+          value =
+            ao *
+            (0.92 + 0.5 * rim) *
+            (1 - 0.3 * tipness) *
+            wobble *
+            (0.86 + 0.3 * u);
+        }
+
+        emit(p[0], p[1], p[2], nX, nY, nZ, o.mat, value, o.group);
       }
     }
   };
 
-  // a spiral of petals: innermost ones curl inward to close the bud, the outer
-  // ones reflex down and open up, exactly the way a rose unfurls
-  const PETALS = 32;
+  // 26 petals on a golden-angle spiral: the bloom opens from the inside out
+  const PETALS = 26;
   for (let i = 0; i < PETALS; i++) {
     const t = i / (PETALS - 1);
-    const open = Math.pow(t, 0.9);
+    const open = Math.pow(t, 0.85);
     petal({
       ang: i * GOLDEN_ANGLE + 0.35,
-      baseR: 0.03 + 0.14 * open,
-      len: 0.34 + 0.64 * open,
-      wid: 0.14 + 0.34 * open,
-      tilt0: 0.09 + 0.2 * open,
-      curl: -0.24 + 1.75 * Math.pow(t, 1.3),
-      z0: 0.3 - 0.4 * open,
-      cup: 0.55,
-      ruffle: 0.05 * open,
+      baseR: 0.04 + 0.11 * open,
+      len: 0.45 + 0.45 * open,
+      wid: 0.15 + 0.3 * open,
+      tilt0: 0.05 + 0.1 * open,
+      curl: 0.3 + 0.95 * Math.pow(t, 1.5),
+      z0: 0.34 - 0.24 * open,
+      cup: 0.5,
+      ruffle: 0.045 * open,
       mat: 0,
       group: 1 + i,
     });
   }
 
-  // ---- sepals (the small green leaves hugging the bud) --------------------
+  // ---- sepals -------------------------------------------------------------
   for (let i = 0; i < 5; i++) {
     petal({
       ang: (i * Math.PI * 2) / 5 + 0.28,
-      baseR: 0.11,
-      len: 0.52,
-      wid: 0.13,
-      tilt0: 0.9,
-      curl: 0.55,
-      z0: -0.12,
-      cup: 0.18,
+      baseR: 0.1,
+      len: 0.34,
+      wid: 0.09,
+      tilt0: 0.75,
+      curl: 0.5,
+      z0: -0.04,
+      cup: 0.15,
       ruffle: 0,
       mat: 2,
-      group: 33 + i,
+      group: 30 + i,
     });
   }
 
   // ---- stem ---------------------------------------------------------------
   const stemAt = (f: number): [number, number, number] => [
-    0.05 * Math.sin(f * 1.6) - 0.01,
-    0.04 * Math.cos(f * 1.9) - 0.03,
-    -0.16 - 1.7 * f,
+    0.035 * Math.sin(f * 1.6) - 0.01,
+    0.028 * Math.cos(f * 1.9) - 0.02,
+    -0.1 - 1.55 * f,
   ];
 
   for (let s = 0; s < STEM_SEG; s++) {
     const f = s / (STEM_SEG - 1);
     const [sx, sy, sz] = stemAt(f);
-    const thick = 0.052 * (1 - 0.12 * f);
+    const thick = 0.021 * (1 - 0.1 * f);
     for (let k = 0; k < STEM_RING; k++) {
       const a = (k / STEM_RING) * Math.PI * 2;
       emit(
@@ -247,7 +243,7 @@ export function buildRose(): RoseCloud {
         Math.sin(a),
         0,
         1,
-        0.62,
+        0.7,
         0,
       );
     }
@@ -268,30 +264,22 @@ export function buildRose(): RoseCloud {
 
     for (let iu = 0; iu < LEAF_U; iu++) {
       const u = (iu + 1) / LEAF_U;
-      const profile = Math.pow(
-        Math.sin(Math.PI * Math.pow(u, 0.72)),
-        0.72,
-      );
+      const profile = Math.pow(Math.sin(Math.PI * Math.pow(u, 0.7)), 0.75);
       for (let iv = 0; iv < LEAF_V; iv++) {
         const v = -1 + (2 * (iv + 0.5)) / LEAF_V;
         const along = u * length;
         const halfW = width * profile;
         const side = v * halfW;
-        const arch = 0.16 * length * Math.sin(Math.PI * u * 0.9);
-        const fold = 0.45 * halfW * v * v;
-        const fall = -0.26 * length * Math.pow(u, 1.7);
+        const arch = 0.14 * length * Math.sin(Math.PI * u * 0.9);
+        const fold = 0.4 * halfW * v * v;
+        const fall = -0.24 * length * Math.pow(u, 1.7);
 
         const gx = bx + ca * along - sa * side;
         const gy = by + sa * along + ca * side;
         const gz = bz + arch + fold + fall;
 
-        // cross product of the two tangents, flipped so it points upward
-        const tu: [number, number, number] = [
-          ca * length,
-          sa * length,
-          -0.26 * length * 1.7 * Math.pow(u, 0.7) + 0.04 * length,
-        ];
-        const tv: [number, number, number] = [-sa * halfW, ca * halfW, 0.9 * halfW * v];
+        const tu: [number, number, number] = [ca * length, sa * length, 0.02 * length];
+        const tv: [number, number, number] = [-sa * halfW, ca * halfW, 0.8 * halfW * v];
         let nX = tu[1] * tv[2] - tu[2] * tv[1];
         let nY = tu[2] * tv[0] - tu[0] * tv[2];
         let nZ = tu[0] * tv[1] - tu[1] * tv[0];
@@ -306,24 +294,14 @@ export function buildRose(): RoseCloud {
         }
 
         const rim = smoothstep(0.55, 1, Math.abs(v));
-        emit(gx, gy, gz, nX, nY, nZ, 2, 0.86 * (1 - 0.3 * rim), group);
+        emit(gx, gy, gz, nX, nY, nZ, 2, 0.55 * (1 - 0.2 * rim), group);
       }
     }
   };
 
-  const leafCount = 4;
-  for (let i = 0; i < leafCount; i++) {
-    const f = 0.34 + i * 0.13;
-    const [bx, by, bz] = stemAt(f);
-    leaf(
-      bx,
-      by,
-      bz,
-      i * GOLDEN_ANGLE + 0.6,
-      0.95 - i * 0.09,
-      0.21 - i * 0.02,
-      40 + i,
-    );
+  for (let i = 0; i < 3; i++) {
+    const [bx, by, bz] = stemAt(0.34 + i * 0.18);
+    leaf(bx, by, bz, i * GOLDEN_ANGLE + 0.6, 0.46 + i * 0.03, 0.11, 40 + i);
   }
 
   // ---- normalize ----------------------------------------------------------

@@ -8,27 +8,27 @@ const RAMP = [".", ":", "-", "=", "+", "*", "o", "#", "@"];
 // Each level is a hue stop that spawns several variants, so the ramp covers
 // many distinct colors instead of a single brightness gradient.
 const PETAL_STOPS: [number, number, number][] = [
-  [342, 82, 13],
-  [346, 85, 19],
-  [350, 88, 26],
-  [354, 90, 34],
-  [357, 91, 43],
-  [0, 92, 53],
-  [4, 92, 63],
-  [348, 95, 75],
-  [336, 100, 88],
+  [348, 76, 6],
+  [350, 80, 12],
+  [352, 84, 20],
+  [354, 87, 29],
+  [356, 90, 40],
+  [358, 92, 52],
+  [0, 95, 64],
+  [344, 98, 79],
+  [338, 100, 93],
 ];
 
 const LEAF_STOPS: [number, number, number][] = [
-  [154, 64, 13],
-  [150, 68, 20],
-  [146, 71, 28],
-  [141, 74, 36],
-  [133, 76, 43],
-  [123, 80, 49],
-  [109, 84, 56],
-  [97, 88, 66],
-  [89, 93, 79],
+  [156, 55, 7],
+  [152, 58, 11],
+  [148, 62, 16],
+  [143, 65, 22],
+  [136, 68, 28],
+  [126, 72, 34],
+  [112, 76, 40],
+  [100, 80, 47],
+  [92, 84, 56],
 ];
 
 const VARIANTS = 3;
@@ -758,7 +758,7 @@ const AsciiRose = ({ className, onTap }: AsciiRoseProps) => {
         const depth = Math.min(1, Math.max(0, (z2 + 1) * 0.5));
         const value = Math.min(
           1,
-          Math.max(0, (0.58 * light * 1.06 + 0.42 * depth) * tone[i] * 1.26),
+          Math.max(0, (0.62 * light * 1.08 + 0.38 * depth) * tone[i]),
         );
 
         // z-buffer: only the frontmost surface slab of a cell survives, so the
@@ -830,7 +830,7 @@ const AsciiRose = ({ className, onTap }: AsciiRoseProps) => {
         const hits = count[cell];
         if (hits === 0) continue;
         const value = shade[cell] / hits;
-        let level = Math.round(Math.pow(value, 0.9) * 8.999);
+        let level = Math.round(Math.pow(value, 1.2) * 8.999);
         if (level < 0) level = 0;
         else if (level > 8) level = 8;
 
