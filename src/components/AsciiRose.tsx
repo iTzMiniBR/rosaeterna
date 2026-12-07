@@ -8,15 +8,15 @@ const RAMP = [".", ":", "-", "=", "+", "*", "o", "#", "@"];
 // Each level is a hue stop that spawns several variants, so the ramp covers
 // many distinct colors instead of a single brightness gradient.
 const PETAL_STOPS: [number, number, number][] = [
-  [350, 62, 4],
-  [352, 70, 9],
-  [354, 76, 15],
-  [356, 82, 21],
-  [358, 86, 28],
-  [1, 89, 35],
-  [358, 91, 43],
-  [355, 93, 51],
-  [352, 96, 60],
+  [352, 72, 13],
+  [354, 78, 19],
+  [356, 83, 26],
+  [358, 87, 33],
+  [0, 89, 40],
+  [2, 91, 47],
+  [0, 93, 54],
+  [356, 95, 61],
+  [352, 97, 68],
 ];
 
 const LEAF_STOPS: [number, number, number][] = [
@@ -607,14 +607,14 @@ const AsciiRose = ({ className, onTap }: AsciiRoseProps) => {
         count: pointCount,
       } = cloud;
 
-      // narrow screens get a wider fit so the flower fills the phone viewport
-      const widthFit = width < 640 ? 0.94 : 0.68;
+      // the stem runs off the bottom of the screen so the bloom fills the view
+      const widthFit = width < 640 ? 0.98 : 0.78;
       const scale = Math.min(
         (width * widthFit) / (2 * maxRadius),
-        (height * 0.74) / (2 * maxHeight),
+        (height * 0.9) / (2 * maxHeight),
       );
       const centerX = width * 0.5;
-      const centerY = height * (width < 640 ? 0.5 : 0.55);
+      const centerY = height * (width < 640 ? 0.56 : 0.6);
       const focal = 3.4;
       const spread = 0.3;
 

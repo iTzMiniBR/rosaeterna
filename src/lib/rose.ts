@@ -160,8 +160,8 @@ export function buildRose(): RoseCloud {
           // every petal gets its own brightness, and it brightens toward the
           // rim: neighbouring shells never share the same value, so the bloom
           // reads as layered petals instead of one red silhouette
-          const petalVariation = 0.68 + 0.62 * (((o.group * 5) % 7) / 6);
-          const shade = 0.5 + 0.5 * smoothstep(0, 0.6, u);
+          const petalVariation = 0.72 + 0.58 * (((o.group * 5) % 7) / 6);
+          const shade = 0.6 + 0.4 * smoothstep(0, 0.6, u);
           value =
             petalVariation *
             shade *
@@ -181,12 +181,12 @@ export function buildRose(): RoseCloud {
     const open = Math.pow(t, 0.9);
     petal({
       ang: i * GOLDEN_ANGLE + 0.35,
-      baseR: 0.05 + 0.03 * open,
-      flare: 0.2 + 0.2 * open,
-      lip: 0.08 + 0.22 * open,
-      len: 0.6 + 0.22 * open,
-      wid: 0.2 + 0.24 * open,
-      z0: 0.1 - 0.03 * open,
+      baseR: 0.06 + 0.03 * open,
+      flare: 0.26 + 0.22 * open,
+      lip: 0.08 + 0.2 * open,
+      len: 0.54 + 0.18 * open,
+      wid: 0.22 + 0.26 * open,
+      z0: 0.06,
       rise: 1,
       droop: 0.16 * open,
       cup: 0.45,
@@ -201,9 +201,9 @@ export function buildRose(): RoseCloud {
     const rad = Math.sqrt(Math.max(0, 1 - b * b));
     for (let k = 0; k < HIP_RING; k++) {
       const a = (k / HIP_RING) * Math.PI * 2;
-      const hx = Math.cos(a) * rad * 0.1;
-      const hy = Math.sin(a) * rad * 0.1;
-      const hz = b * 0.1 - 0.02;
+      const hx = Math.cos(a) * rad * 0.115;
+      const hy = Math.sin(a) * rad * 0.115;
+      const hz = b * 0.115 - 0.03;
       emit(
         hx,
         hy,
@@ -224,9 +224,9 @@ export function buildRose(): RoseCloud {
     const k = ((i * 3) % SEPALS) / (SEPALS - 1);
     petal({
       ang: (i * Math.PI * 2) / SEPALS + 0.28,
-      baseR: 0.06,
+      baseR: 0.07,
       flare: 0.14,
-      lip: 0.1 + 0.1 * k,
+      lip: 0.12 + 0.1 * k,
       len: 0.26 + 0.12 * k,
       wid: 0.1 + 0.06 * k,
       z0: -0.05,
@@ -242,7 +242,7 @@ export function buildRose(): RoseCloud {
   const stemAt = (f: number): [number, number, number] => [
     0.03 * Math.sin(f * 1.6) - 0.01,
     0.024 * Math.cos(f * 1.9) - 0.02,
-    -0.1 - 1.5 * f,
+    -0.12 - 0.95 * f,
   ];
 
   for (let s = 0; s < STEM_SEG; s++) {
@@ -324,8 +324,8 @@ export function buildRose(): RoseCloud {
   };
 
   for (let i = 0; i < 3; i++) {
-    const [bx, by, bz] = stemAt(0.16 + i * 0.16);
-    leaf(bx, by, bz, i * GOLDEN_ANGLE + 0.6, 0.46, 0.11, 40 + i);
+    const [bx, by, bz] = stemAt(0.2 + i * 0.2);
+    leaf(bx, by, bz, i * GOLDEN_ANGLE + 0.6, 0.4, 0.11, 40 + i);
   }
 
   // ---- normalize ----------------------------------------------------------
