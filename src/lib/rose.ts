@@ -267,22 +267,32 @@ export function buildRose(): RoseCloud {
     length: number,
     width: number,
     group: number,
+    /** how deeply the blade cups, relative to its length */
+    cup: number,
+    /** loft of the blade above its base */
+    arch: number,
+    /** scalloped edge amount (0 = smooth) */
+    serration: number,
+    /** lower = slimmer and more pointed tip */
+    pointy: number,
   ) => {
     const ca = Math.cos(angle);
     const sa = Math.sin(angle);
 
     const surface = (u: number, v: number): [number, number, number] => {
-      const profile = Math.pow(Math.sin(Math.PI * Math.pow(u, 0.78)), 0.95);
+      const scallop = 1 + serration * Math.sin(u * Math.PI * 9.5);
+      const profile =
+        Math.pow(Math.sin(Math.PI * Math.pow(u, pointy)), 0.95) * scallop;
       const along = u * length;
       const side = v * width * profile;
-      const arch = 0.3 * length * Math.sin(Math.PI * u * 0.85);
+      const archZ = arch * length * Math.sin(Math.PI * u * (pointy > 0.85 ? 0.75 : 0.9));
       const fall = -0.26 * length * Math.pow(u, 2.1);
-      const cup = -0.24 * length * v * v * profile;
+      const cupZ = -cup * length * v * v * profile;
       const midrib = 0.035 * length * Math.exp(-v * v * 18) * (1 - u * 0.35);
       return [
         bx + ca * along - sa * side,
         by + sa * along + ca * side,
-        bz + arch + fall + cup + midrib,
+        bz + archZ + fall + cupZ + midrib,
       ];
     };
 
@@ -327,9 +337,11 @@ export function buildRose(): RoseCloud {
     }
   };
 
-  leaf(0.03, 0.02, -1.0, 0.55, 1.0, 0.25, 40);
-  leaf(-0.02, -0.03, -1.5, 3.65, 0.86, 0.22, 41);
-  leaf(0.04, -0.02, -1.88, 1.95, 0.7, 0.17, 42);
+  // three distinct silhouettes: slim and pointed, broad and scalloped, small
+  // and deeply cupped
+  leaf(0.03, 0.02, -0.92, 0.5, 0.62, 0.125, 40, 0.3, 0.26, 0, 0.92);
+  leaf(-0.02, -0.03, -1.34, 3.55, 0.5, 0.15, 41, 0.16, 0.38, 0.13, 0.68);
+  leaf(0.04, -0.02, -1.72, 1.85, 0.34, 0.09, 42, 0.44, 0.2, 0, 1.05);
 
   // ---- normalize ----------------------------------------------------------
   const n = mats.length;
