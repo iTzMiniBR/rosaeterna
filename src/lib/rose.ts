@@ -3,46 +3,34 @@ export interface RoseCloud {
   pos: Float32Array;
   /** xyz unit normals, world space */
   nrm: Float32Array;
-  /** baked shading: ambient occlusion, rim light and per-petal variation */
+  /** baked shading: ambient occlusion plus petal rim engraving (0..1) */
   tone: Float32Array;
-  /** 0 = petal, 1 = stem/receptacle, 2 = leaf/sepals */
+  /** 0 = petal, 1 = stem, 2 = leaf */
   mat: Uint8Array;
-  /** 0 = stem, 1..10 = one id per petal, 30..34 = sepals, 40+ = leaves */
+  /** 0 = stem, 1..34 = one id per petal, 40+ = leaves (for per-petal motion) */
   group: Uint8Array;
   maxRadius: number;
   maxHeight: number;
   count: number;
 }
 
-const PETAL_PU = 26;
-const PETAL_PV = 24;
-const STEM_SEG = 56;
-const STEM_RING = 8;
-const LEAF_U = 20;
-const LEAF_V = 14;
-const HIP_RING = 9;
-const HIP_ROW = 9;
-
-const GOLDEN_ANGLE = 2.399963;
+const PETAL_PU = 28;
+const PETAL_PV = 26;
+const STEM_SEG = 80;
+const STEM_RING = 9;
+const LEAF_U = 26;
+const LEAF_V = 18;
 
 interface PetalOptions {
   ang: number;
-  /** radius where the petal leaves the receptacle */
   baseR: number;
-  /** belly of the petal body (the fat part near the middle) */
-  flare: number;
-  /** extra radius at the rim, where the tip rolls outward */
-  lip: number;
   len: number;
   wid: number;
-  z0: number;
-  /** vertical gain: 1 = petal stands up, ~0.3 = sepal spreads sideways */
-  rise: number;
-  /** tips curl down over the bud on the outer petals */
-  droop: number;
+  elev: number;
   cup: number;
-  /** 0 = red petal, 2 = green sepal */
-  mat: 0 | 2;
+  droop: number;
+  z0: number;
+  /** unique id so the renderer can move this petal on its own */
   group: number;
 }
 
@@ -52,9 +40,8 @@ function smoothstep(a: number, b: number, x: number): number {
 }
 
 /**
- * Stylized 3D rose: a plump bud whose petal walls bulge out from a pinched
- * base and roll over at the rim, sitting on a green receptacle with sepals,
- * a slender stem and three leaves. Built in z-up space, emitted y-up.
+ * Stylized 3D rose as a point cloud: 28 petals in five layered rings,
+ * a stem, two leaves. Generated in z-up space, emitted as y-up world space.
  */
 export function buildRose(): RoseCloud {
   const px: number[] = [];
@@ -92,42 +79,33 @@ export function buildRose(): RoseCloud {
 
   // ---- petals -------------------------------------------------------------
   const petal = (o: PetalOptions) => {
+    const ca = Math.cos(o.ang);
+    const sa = Math.sin(o.ang);
+    const ce = Math.cos(o.elev);
+    const se = Math.sin(o.elev);
+
     const surface = (u: number, v: number): [number, number, number] => {
-      const s = Math.min(1, Math.max(0.001, u));
-
-      // petal outline: narrow where it grips the receptacle, wide at the rim
-      const spread =
-        o.mat === 2
-          ? Math.pow(s, 0.5) *
-            Math.pow(Math.sin(Math.PI * Math.pow(s, 0.9)), 0.85)
-          : Math.pow(s, 0.4) *
-            Math.pow(Math.sin(Math.PI * Math.pow(s, 0.5) * 0.9), 0.3);
-      const halfW = o.wid * spread;
-
-      // gentle S silhouette: the body swells above the receptacle, relaxes into
-      // a soft waist, then the rim opens outward again -- no hard step anywhere
-      const belly = Math.sin(Math.PI * Math.pow(s, 0.75));
-      const lip = Math.pow(smoothstep(0.65, 1, s), 1.5);
-      const r = o.baseR + o.flare * belly * 0.5 + o.lip * lip;
-      const droop = o.droop * o.len * smoothstep(0.62, 1, s);
-      const z = o.z0 + o.len * o.rise * Math.pow(s, 0.92) - droop;
-
-      // wrapping the lateral offset around the axis cups the petal against
-      // the bud instead of letting it stick out as a flat blade
-      const span = Math.min(1.15, (halfW / Math.max(0.16, r)) * 1.2);
-      const phi = o.ang + v * span;
-      const cup = o.cup * halfW * v * v;
-
-      return [Math.cos(phi) * r, Math.sin(phi) * r, z + cup];
+      const profile = Math.pow(Math.sin(Math.PI * Math.pow(u, 0.75)), 0.65);
+      const halfW = o.wid * profile;
+      const outward = u * o.len;
+      const radius = o.baseR + outward * ce;
+      const tipFall = -o.droop * Math.pow(u, 2.4) * o.len;
+      const across = v * halfW;
+      const cupZ = o.cup * v * v * halfW;
+      return [
+        ca * radius - sa * across,
+        sa * radius + ca * across,
+        o.z0 + outward * se + cupZ + tipFall,
+      ];
     };
 
     for (let iu = 0; iu < PETAL_PU; iu++) {
-      const u = (iu + 0.7) / PETAL_PU;
+      const u = (iu + 1) / PETAL_PU;
       for (let iv = 0; iv < PETAL_PV; iv++) {
         const v = -1 + (2 * (iv + 0.5)) / PETAL_PV;
         const p = surface(u, v);
-        const pu = surface(Math.min(0.999, u + 0.004), v);
-        const pv = surface(u, Math.min(0.999, v + 0.008));
+        const pu = surface(Math.min(0.999, u + 0.002), v);
+        const pv = surface(u, Math.min(0.999, v + 0.004));
 
         const ax = pu[0] - p[0];
         const ay = pu[1] - p[1];
@@ -145,110 +123,118 @@ export function buildRose(): RoseCloud {
         nZ /= nl;
 
         const rl = Math.sqrt(p[0] * p[0] + p[1] * p[1]) || 1;
-        if (nX * (p[0] / rl) + nY * (p[1] / rl) + nZ * 0.6 < 0) {
+        if (
+          nX * (p[0] / rl) + nY * (p[1] / rl) + nZ * 0.6 <
+          0
+        ) {
           nX = -nX;
           nY = -nY;
           nZ = -nZ;
         }
 
-        const rim = smoothstep(0.55, 1, Math.abs(v));
+        const rim = smoothstep(0.62, 0.98, Math.abs(v));
+        const tipness = smoothstep(0.86, 1, u);
+        const engrave = (1 - 0.5 * rim) * (1 - 0.32 * tipness);
+        const radial = Math.sqrt(p[0] * p[0] + p[1] * p[1]);
+        const ao = 0.42 + 0.58 * Math.min(1, radial / 1.3);
 
-        let value: number;
-        if (o.mat === 2) {
-          value = 0.72 * (0.85 + 0.3 * u) * (1 - 0.18 * rim);
-        } else {
-          // every petal gets its own brightness, and it brightens toward the
-          // rim: neighbouring shells never share the same value, so the bloom
-          // reads as layered petals instead of one red silhouette
-          const petalVariation = 0.72 + 0.58 * (((o.group * 5) % 7) / 6);
-          const shade = 0.6 + 0.4 * smoothstep(0, 0.6, u);
-          value =
-            petalVariation *
-            shade *
-            (0.88 + 0.3 * u) *
-            (1 + 0.22 * rim);
-        }
-
-        emit(p[0], p[1], p[2], nX, nY, nZ, o.mat, value, o.group);
+        emit(p[0], p[1], p[2], nX, nY, nZ, 0, ao * engrave, o.group);
       }
     }
   };
 
-  // ---- the bud ------------------------------------------------------------
-  const PETALS = 10;
-  for (let i = 0; i < PETALS; i++) {
-    const t = i / (PETALS - 1);
-    const open = Math.pow(t, 0.9);
+  // underside skirt (closes the bowl so no light shows through)
+  for (let i = 0; i < 6; i++) {
     petal({
-      ang: i * GOLDEN_ANGLE + 0.35,
-      baseR: 0.06 + 0.03 * open,
-      flare: 0.26 + 0.22 * open,
-      lip: 0.08 + 0.2 * open,
-      len: 0.54 + 0.18 * open,
-      wid: 0.22 + 0.26 * open,
-      z0: 0.06,
-      rise: 1,
-      droop: 0.16 * open,
-      cup: 0.45,
-      mat: 0,
+      ang: (i * Math.PI) / 3 + 0.26 + Math.PI / 6,
+      baseR: 0.12,
+      len: 0.88,
+      wid: 0.55,
+      elev: 0.05,
+      cup: 0.3,
+      droop: 0.18,
+      z0: -0.34,
       group: 1 + i,
     });
   }
-
-  // ---- receptacle (the green hip under the petals) ------------------------
-  for (let row = 0; row < HIP_ROW; row++) {
-    const b = -0.09 + (1.5 * (row + 0.5)) / HIP_ROW; // sin of latitude
-    const rad = Math.sqrt(Math.max(0, 1 - b * b));
-    for (let k = 0; k < HIP_RING; k++) {
-      const a = (k / HIP_RING) * Math.PI * 2;
-      const hx = Math.cos(a) * rad * 0.115;
-      const hy = Math.sin(a) * rad * 0.115;
-      const hz = b * 0.115 - 0.03;
-      emit(
-        hx,
-        hy,
-        hz,
-        Math.cos(a) * rad,
-        Math.sin(a) * rad,
-        b,
-        1,
-        0.7,
-        0,
-      );
-    }
-  }
-
-  // ---- sepals: broad green leaves opening sideways under the hip ----------
-  const SEPALS = 5;
-  for (let i = 0; i < SEPALS; i++) {
-    const k = ((i * 3) % SEPALS) / (SEPALS - 1);
+  // outer ring
+  for (let i = 0; i < 6; i++) {
     petal({
-      ang: (i * Math.PI * 2) / SEPALS + 0.28,
-      baseR: 0.07,
-      flare: 0.14,
-      lip: 0.12 + 0.1 * k,
-      len: 0.26 + 0.12 * k,
-      wid: 0.1 + 0.06 * k,
-      z0: -0.05,
-      rise: 0.36,
-      droop: 0.1,
-      cup: 0.2,
-      mat: 2,
-      group: 30 + i,
+      ang: (i * Math.PI) / 3 + 0.26,
+      baseR: 0.16,
+      len: 1.1,
+      wid: 0.58,
+      elev: 0.16,
+      cup: 0.45,
+      droop: 0.34,
+      z0: -0.18,
+      group: 7 + i,
+    });
+  }
+  // second ring
+  for (let i = 0; i < 7; i++) {
+    petal({
+      ang: (i * Math.PI * 2) / 7 + 0.7,
+      baseR: 0.11,
+      len: 0.82,
+      wid: 0.46,
+      elev: 0.58,
+      cup: 0.5,
+      droop: 0.3,
+      z0: -0.02,
+      group: 13 + i,
+    });
+  }
+  // third ring
+  for (let i = 0; i < 6; i++) {
+    petal({
+      ang: (i * Math.PI) / 3 + 0.1,
+      baseR: 0.06,
+      len: 0.56,
+      wid: 0.34,
+      elev: 0.92,
+      cup: 0.5,
+      droop: 0.18,
+      z0: 0.11,
+      group: 20 + i,
+    });
+  }
+  // inner ring
+  for (let i = 0; i < 5; i++) {
+    petal({
+      ang: (i * Math.PI * 2) / 5 + 0.5,
+      baseR: 0.03,
+      len: 0.37,
+      wid: 0.24,
+      elev: 1.18,
+      cup: 0.45,
+      droop: 0.06,
+      z0: 0.23,
+      group: 26 + i,
+    });
+  }
+  // bud tip
+  for (let i = 0; i < 4; i++) {
+    petal({
+      ang: (i * Math.PI) / 2 + 0.2,
+      baseR: 0.01,
+      len: 0.21,
+      wid: 0.15,
+      elev: 1.45,
+      cup: 0.4,
+      droop: 0,
+      z0: 0.29,
+      group: 31 + i,
     });
   }
 
   // ---- stem ---------------------------------------------------------------
-  const stemAt = (f: number): [number, number, number] => [
-    0.03 * Math.sin(f * 1.6) - 0.01,
-    0.024 * Math.cos(f * 1.9) - 0.02,
-    -0.12 - 0.95 * f,
-  ];
-
   for (let s = 0; s < STEM_SEG; s++) {
     const f = s / (STEM_SEG - 1);
-    const [sx, sy, sz] = stemAt(f);
-    const thick = 0.018 * (1 - 0.08 * f);
+    const sx = 0.11 * Math.sin(f * 2.1) - 0.01;
+    const sy = 0.08 * Math.cos(f * 1.7) - 0.04;
+    const sz = -0.28 - 2.0 * f;
+    const thick = 0.055 * (1 - 0.32 * f);
     for (let k = 0; k < STEM_RING; k++) {
       const a = (k / STEM_RING) * Math.PI * 2;
       emit(
@@ -259,7 +245,7 @@ export function buildRose(): RoseCloud {
         Math.sin(a),
         0,
         1,
-        0.82,
+        0.62,
         0,
       );
     }
@@ -277,56 +263,34 @@ export function buildRose(): RoseCloud {
   ) => {
     const ca = Math.cos(angle);
     const sa = Math.sin(angle);
-
     for (let iu = 0; iu < LEAF_U; iu++) {
       const u = (iu + 1) / LEAF_U;
-      const profile = Math.pow(Math.sin(Math.PI * Math.pow(u, 0.7)), 0.75);
+      const profile = Math.sin(Math.PI * Math.pow(u, 0.85));
       for (let iv = 0; iv < LEAF_V; iv++) {
         const v = -1 + (2 * (iv + 0.5)) / LEAF_V;
         const along = u * length;
-        const halfW = width * profile;
-        const side = v * halfW;
-        const arch = 0.14 * length * Math.sin(Math.PI * u * 0.9);
-        const fold = 0.4 * halfW * v * v;
-        const fall = -0.22 * length * Math.pow(u, 1.7);
-
-        const gx = bx + ca * along - sa * side;
-        const gy = by + sa * along + ca * side;
-        const gz = bz + arch + fold + fall;
-
-        const tu: [number, number, number] = [
-          ca * length,
-          sa * length,
-          0.02 * length,
-        ];
-        const tv: [number, number, number] = [
-          -sa * halfW,
-          ca * halfW,
-          0.8 * halfW * v,
-        ];
-        let nX = tu[1] * tv[2] - tu[2] * tv[1];
-        let nY = tu[2] * tv[0] - tu[0] * tv[2];
-        let nZ = tu[0] * tv[1] - tu[1] * tv[0];
-        const nl = Math.sqrt(nX * nX + nY * nY + nZ * nZ) || 1;
-        nX /= nl;
-        nY /= nl;
-        nZ /= nl;
-        if (nZ < 0) {
-          nX = -nX;
-          nY = -nY;
-          nZ = -nZ;
-        }
-
+        const side = v * width * profile;
+        const blade = -0.16 * length * v * v * profile;
+        const arch = 0.24 * length * Math.sin(Math.PI * u * 0.9);
+        const fall = -0.2 * length * Math.pow(u, 2);
         const rim = smoothstep(0.55, 1, Math.abs(v));
-        emit(gx, gy, gz, nX, nY, nZ, 2, 0.72 * (1 - 0.18 * rim), group);
+        emit(
+          bx + ca * along - sa * side,
+          by + sa * along + ca * side,
+          bz + arch + blade + fall,
+          0,
+          0,
+          1,
+          2,
+          0.82 * (1 - 0.45 * rim),
+          group,
+        );
       }
     }
   };
 
-  for (let i = 0; i < 3; i++) {
-    const [bx, by, bz] = stemAt(0.2 + i * 0.2);
-    leaf(bx, by, bz, i * GOLDEN_ANGLE + 0.6, 0.4, 0.11, 40 + i);
-  }
+  leaf(0.02, 0.02, -1.15, 0.6, 0.95, 0.2, 40);
+  leaf(-0.02, -0.02, -1.62, 3.5, 0.78, 0.17, 41);
 
   // ---- normalize ----------------------------------------------------------
   const n = mats.length;

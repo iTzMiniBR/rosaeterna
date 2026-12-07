@@ -8,30 +8,30 @@ const RAMP = [".", ":", "-", "=", "+", "*", "o", "#", "@"];
 // Each level is a hue stop that spawns several variants, so the ramp covers
 // many distinct colors instead of a single brightness gradient.
 const PETAL_STOPS: [number, number, number][] = [
-  [352, 72, 13],
-  [354, 78, 19],
-  [356, 83, 26],
-  [358, 87, 33],
-  [0, 89, 40],
-  [2, 91, 47],
-  [0, 93, 54],
-  [356, 95, 61],
-  [352, 97, 68],
+  [326, 80, 15],
+  [333, 83, 21],
+  [340, 86, 28],
+  [347, 88, 36],
+  [353, 90, 45],
+  [358, 92, 54],
+  [5, 92, 63],
+  [341, 95, 75],
+  [330, 100, 88],
 ];
 
 const LEAF_STOPS: [number, number, number][] = [
-  [150, 50, 11],
-  [147, 56, 17],
-  [144, 62, 24],
-  [139, 68, 31],
-  [132, 73, 39],
-  [124, 78, 47],
-  [116, 82, 56],
-  [108, 86, 66],
-  [100, 90, 76],
+  [154, 64, 13],
+  [150, 68, 20],
+  [146, 71, 28],
+  [141, 74, 36],
+  [133, 76, 43],
+  [123, 80, 49],
+  [109, 84, 56],
+  [97, 88, 66],
+  [89, 93, 79],
 ];
 
-const VARIANTS = 5;
+const VARIANTS = 3;
 
 const hsl = (h: number, s: number, l: number) =>
   `hsl(${((h % 360) + 360) % 360} ${Math.round(
@@ -42,7 +42,7 @@ const buildRamp = (stops: [number, number, number][]): string[][] =>
   stops.map(([h, s, l]) =>
     Array.from({ length: VARIANTS }, (_, v) => {
       const t = v - (VARIANTS - 1) / 2;
-      return hsl(h + t * 5, s + t * 2, l + t * 4);
+      return hsl(h + t * 9, s + t * 3, l + t * 4.5);
     }),
   );
 
@@ -607,14 +607,14 @@ const AsciiRose = ({ className, onTap }: AsciiRoseProps) => {
         count: pointCount,
       } = cloud;
 
-      // the stem runs off the bottom of the screen so the bloom fills the view
-      const widthFit = width < 640 ? 0.98 : 0.78;
+      // narrow screens get a wider fit so the flower fills the phone viewport
+      const widthFit = width < 640 ? 0.94 : 0.68;
       const scale = Math.min(
         (width * widthFit) / (2 * maxRadius),
-        (height * 0.9) / (2 * maxHeight),
+        (height * 0.74) / (2 * maxHeight),
       );
       const centerX = width * 0.5;
-      const centerY = height * (width < 640 ? 0.56 : 0.6);
+      const centerY = height * (width < 640 ? 0.5 : 0.55);
       const focal = 3.4;
       const spread = 0.3;
 
@@ -758,7 +758,7 @@ const AsciiRose = ({ className, onTap }: AsciiRoseProps) => {
         const depth = Math.min(1, Math.max(0, (z2 + 1) * 0.5));
         const value = Math.min(
           1,
-          Math.max(0, (0.58 * light * 1.1 + 0.42 * depth) * tone[i]),
+          Math.max(0, (0.58 * light * 1.06 + 0.42 * depth) * tone[i] * 1.26),
         );
 
         // z-buffer: only the frontmost surface slab of a cell survives, so the
@@ -830,7 +830,7 @@ const AsciiRose = ({ className, onTap }: AsciiRoseProps) => {
         const hits = count[cell];
         if (hits === 0) continue;
         const value = shade[cell] / hits;
-        let level = Math.round(Math.pow(value, 0.92) * 8.999);
+        let level = Math.round(Math.pow(value, 0.9) * 8.999);
         if (level < 0) level = 0;
         else if (level > 8) level = 8;
 
