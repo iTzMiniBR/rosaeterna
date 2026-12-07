@@ -16,10 +16,10 @@ export interface RoseCloud {
 
 const PETAL_PU = 28;
 const PETAL_PV = 26;
-const STEM_SEG = 80;
-const STEM_RING = 9;
-const LEAF_U = 26;
-const LEAF_V = 18;
+const STEM_SEG = 84;
+const STEM_RING = 12;
+const LEAF_U = 32;
+const LEAF_V = 22;
 
 interface PetalOptions {
   ang: number;
@@ -229,14 +229,18 @@ export function buildRose(): RoseCloud {
   }
 
   // ---- stem ---------------------------------------------------------------
+  // a thicker, gently twisting stalk with three lengthwise ribs and a flare at
+  // the cut end, so it reads as a stem instead of a dashed line
   for (let s = 0; s < STEM_SEG; s++) {
     const f = s / (STEM_SEG - 1);
-    const sx = 0.11 * Math.sin(f * 2.1) - 0.01;
-    const sy = 0.08 * Math.cos(f * 1.7) - 0.04;
-    const sz = -0.28 - 2.0 * f;
-    const thick = 0.055 * (1 - 0.32 * f);
+    const sx = 0.13 * Math.sin(f * 2.1) - 0.01 + 0.025 * Math.sin(f * 5.4 + 0.8);
+    const sy = 0.1 * Math.cos(f * 1.7) - 0.04;
+    const sz = -0.3 - 2.0 * f;
+    const flare = 1 + 0.32 * smoothstep(0.94, 1, f) + 0.12 * smoothstep(0.86, 0.94, f);
+    const thick = 0.075 * (1 - 0.3 * f) * flare;
     for (let k = 0; k < STEM_RING; k++) {
       const a = (k / STEM_RING) * Math.PI * 2;
+      const rib = 0.5 + 0.5 * Math.cos(a * 3 + f * 3.2);
       emit(
         sx + Math.cos(a) * thick,
         sy + Math.sin(a) * thick,
@@ -245,13 +249,16 @@ export function buildRose(): RoseCloud {
         Math.sin(a),
         0,
         1,
-        0.62,
+        0.5 + 0.16 * rib + 0.1 * (1 - f),
         0,
       );
     }
   }
 
   // ---- leaves -------------------------------------------------------------
+  // a leaf is a cupped blade with a raised midrib: the surface normal is
+  // derived from the actual geometry, otherwise the whole leaf lights up as one
+  // flat green shape
   const leaf = (
     bx: number,
     by: number,
@@ -263,34 +270,66 @@ export function buildRose(): RoseCloud {
   ) => {
     const ca = Math.cos(angle);
     const sa = Math.sin(angle);
+
+    const surface = (u: number, v: number): [number, number, number] => {
+      const profile = Math.pow(Math.sin(Math.PI * Math.pow(u, 0.78)), 0.95);
+      const along = u * length;
+      const side = v * width * profile;
+      const arch = 0.3 * length * Math.sin(Math.PI * u * 0.85);
+      const fall = -0.26 * length * Math.pow(u, 2.1);
+      const cup = -0.24 * length * v * v * profile;
+      const midrib = 0.035 * length * Math.exp(-v * v * 18) * (1 - u * 0.35);
+      return [
+        bx + ca * along - sa * side,
+        by + sa * along + ca * side,
+        bz + arch + fall + cup + midrib,
+      ];
+    };
+
     for (let iu = 0; iu < LEAF_U; iu++) {
       const u = (iu + 1) / LEAF_U;
-      const profile = Math.sin(Math.PI * Math.pow(u, 0.85));
       for (let iv = 0; iv < LEAF_V; iv++) {
         const v = -1 + (2 * (iv + 0.5)) / LEAF_V;
-        const along = u * length;
-        const side = v * width * profile;
-        const blade = -0.16 * length * v * v * profile;
-        const arch = 0.24 * length * Math.sin(Math.PI * u * 0.9);
-        const fall = -0.2 * length * Math.pow(u, 2);
-        const rim = smoothstep(0.55, 1, Math.abs(v));
-        emit(
-          bx + ca * along - sa * side,
-          by + sa * along + ca * side,
-          bz + arch + blade + fall,
-          0,
-          0,
-          1,
-          2,
-          0.82 * (1 - 0.45 * rim),
-          group,
-        );
+        const p = surface(u, v);
+        const pu = surface(Math.min(1, u + 0.0025), v);
+        const pv = surface(u, Math.min(0.999, v + 0.004));
+
+        const ax = pu[0] - p[0];
+        const ay = pu[1] - p[1];
+        const az = pu[2] - p[2];
+        const bxv = pv[0] - p[0];
+        const byv = pv[1] - p[1];
+        const bzv = pv[2] - p[2];
+
+        let nX = ay * bzv - az * byv;
+        let nY = az * bxv - ax * bzv;
+        let nZ = ax * byv - ay * bxv;
+        const nl = Math.sqrt(nX * nX + nY * nY + nZ * nZ) || 1;
+        nX /= nl;
+        nY /= nl;
+        nZ /= nl;
+        if (nZ < 0) {
+          nX = -nX;
+          nY = -nY;
+          nZ = -nZ;
+        }
+
+        const rim = smoothstep(0.58, 1, Math.abs(v));
+        const vein = Math.exp(-v * v * 14);
+        const tip = smoothstep(0.72, 1, u);
+        const toneValue =
+          (0.86 - 0.38 * rim + 0.15 * vein) *
+          (0.8 + 0.2 * smoothstep(0, 0.32, u)) *
+          (1 - 0.1 * tip);
+
+        emit(p[0], p[1], p[2], nX, nY, nZ, 2, toneValue, group);
       }
     }
   };
 
-  leaf(0.02, 0.02, -1.15, 0.6, 0.95, 0.2, 40);
-  leaf(-0.02, -0.02, -1.62, 3.5, 0.78, 0.17, 41);
+  leaf(0.03, 0.02, -1.0, 0.55, 1.0, 0.25, 40);
+  leaf(-0.02, -0.03, -1.5, 3.65, 0.86, 0.22, 41);
+  leaf(0.04, -0.02, -1.88, 1.95, 0.7, 0.17, 42);
 
   // ---- normalize ----------------------------------------------------------
   const n = mats.length;
