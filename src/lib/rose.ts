@@ -7,7 +7,7 @@ export interface RoseCloud {
   tone: Float32Array;
   /** 0 = petal, 1 = stem/receptacle, 2 = leaf/sepals */
   mat: Uint8Array;
-  /** 0 = stem, 1..24 = one id per petal, 30..34 = sepals, 40+ = leaves */
+  /** 0 = stem, 1..10 = one id per petal, 30..34 = sepals, 40+ = leaves */
   group: Uint8Array;
   maxRadius: number;
   maxHeight: number;
@@ -29,8 +29,10 @@ interface PetalOptions {
   ang: number;
   /** radius where the petal leaves the receptacle */
   baseR: number;
-  /** how far the petal wall bulges away from the axis */
+  /** belly of the petal body (the fat part near the middle) */
   flare: number;
+  /** extra radius at the rim, where the tip rolls outward */
+  lip: number;
   len: number;
   wid: number;
   z0: number;
@@ -100,10 +102,12 @@ export function buildRose(): RoseCloud {
             Math.pow(Math.sin(Math.PI * Math.pow(s, 0.5) * 0.9), 0.3);
       const halfW = o.wid * spread;
 
-      // the wall bulges: no radius growth at the base, full flare at the rim,
-      // which is what makes the bud read as a plump round body
-      const bulge = 1 - Math.pow(1 - s, 2.3);
-      const r = o.baseR + o.flare * bulge;
+      // S-shaped silhouette: the body swells right above the receptacle, pinches
+      // into a waist, then the tip rolls outward again into a wide lip -- fat
+      // base, narrow middle, open top
+      const belly = Math.sin(Math.PI * Math.pow(s, 0.6));
+      const lip = Math.pow(smoothstep(0.7, 1, s), 2);
+      const r = o.baseR + o.flare * belly * 0.6 + o.lip * lip;
       const droop = o.droop * o.len * smoothstep(0.62, 1, s);
       const z = o.z0 + o.len * Math.pow(s, 0.92) - droop;
 
@@ -170,18 +174,19 @@ export function buildRose(): RoseCloud {
   };
 
   // ---- the bud ------------------------------------------------------------
-  const PETALS = 24;
+  const PETALS = 10;
   for (let i = 0; i < PETALS; i++) {
     const t = i / (PETALS - 1);
-    const open = Math.pow(t, 0.8);
+    const open = Math.pow(t, 0.9);
     petal({
       ang: i * GOLDEN_ANGLE + 0.35,
-      baseR: 0.02 + 0.05 * open,
-      flare: 0.14 + 0.3 * open,
-      len: 0.52 + 0.34 * open,
-      wid: 0.13 + 0.28 * open,
-      z0: 0.3 - 0.16 * open,
-      droop: 0.12 * open,
+      baseR: 0.05 + 0.03 * open,
+      flare: 0.2 + 0.2 * open,
+      lip: 0.16 + 0.34 * open,
+      len: 0.5 + 0.3 * open,
+      wid: 0.2 + 0.24 * open,
+      z0: 0.2 - 0.07 * open,
+      droop: 0.26 * open,
       cup: 0.45,
       mat: 0,
       group: 1 + i,
@@ -216,7 +221,8 @@ export function buildRose(): RoseCloud {
     petal({
       ang: (i * Math.PI * 2) / 5 + 0.28,
       baseR: 0.07,
-      flare: 0.14,
+      flare: 0.1,
+      lip: 0.06,
       len: 0.26,
       wid: 0.08,
       z0: -0.03,
