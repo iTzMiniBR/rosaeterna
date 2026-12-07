@@ -8,30 +8,30 @@ const RAMP = [".", ":", "-", "=", "+", "*", "o", "#", "@"];
 // Each level is a hue stop that spawns several variants, so the ramp covers
 // many distinct colors instead of a single brightness gradient.
 const PETAL_STOPS: [number, number, number][] = [
-  [348, 76, 6],
-  [350, 80, 12],
-  [352, 84, 20],
-  [354, 87, 29],
-  [356, 90, 40],
-  [358, 92, 52],
-  [0, 95, 64],
-  [344, 98, 79],
-  [338, 100, 93],
+  [350, 72, 9],
+  [353, 80, 17],
+  [356, 86, 26],
+  [359, 90, 36],
+  [3, 92, 47],
+  [6, 94, 58],
+  [0, 96, 70],
+  [344, 98, 82],
+  [336, 100, 94],
 ];
 
 const LEAF_STOPS: [number, number, number][] = [
-  [156, 55, 7],
-  [152, 58, 11],
-  [148, 62, 16],
-  [143, 65, 22],
-  [136, 68, 28],
-  [126, 72, 34],
-  [112, 76, 40],
-  [100, 80, 47],
-  [92, 84, 56],
+  [152, 46, 10],
+  [148, 52, 16],
+  [143, 57, 23],
+  [137, 62, 30],
+  [127, 67, 37],
+  [115, 72, 44],
+  [102, 77, 52],
+  [92, 82, 61],
+  [84, 86, 72],
 ];
 
-const VARIANTS = 3;
+const VARIANTS = 5;
 
 const hsl = (h: number, s: number, l: number) =>
   `hsl(${((h % 360) + 360) % 360} ${Math.round(
@@ -42,7 +42,7 @@ const buildRamp = (stops: [number, number, number][]): string[][] =>
   stops.map(([h, s, l]) =>
     Array.from({ length: VARIANTS }, (_, v) => {
       const t = v - (VARIANTS - 1) / 2;
-      return hsl(h + t * 9, s + t * 3, l + t * 4.5);
+      return hsl(h + t * 9, s + t * 2, l + t * 4);
     }),
   );
 
@@ -758,7 +758,7 @@ const AsciiRose = ({ className, onTap }: AsciiRoseProps) => {
         const depth = Math.min(1, Math.max(0, (z2 + 1) * 0.5));
         const value = Math.min(
           1,
-          Math.max(0, (0.62 * light * 1.08 + 0.38 * depth) * tone[i]),
+          Math.max(0, (0.58 * light * 1.1 + 0.42 * depth) * tone[i]),
         );
 
         // z-buffer: only the frontmost surface slab of a cell survives, so the
@@ -830,7 +830,7 @@ const AsciiRose = ({ className, onTap }: AsciiRoseProps) => {
         const hits = count[cell];
         if (hits === 0) continue;
         const value = shade[cell] / hits;
-        let level = Math.round(Math.pow(value, 1.2) * 8.999);
+        let level = Math.round(Math.pow(value, 0.92) * 8.999);
         if (level < 0) level = 0;
         else if (level > 8) level = 8;
 
