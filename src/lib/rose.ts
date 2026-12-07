@@ -36,6 +36,8 @@ interface PetalOptions {
   len: number;
   wid: number;
   z0: number;
+  /** vertical gain: 1 = petal stands up, ~0.3 = sepal spreads sideways */
+  rise: number;
   /** tips curl down over the bud on the outer petals */
   droop: number;
   cup: number;
@@ -102,14 +104,13 @@ export function buildRose(): RoseCloud {
             Math.pow(Math.sin(Math.PI * Math.pow(s, 0.5) * 0.9), 0.3);
       const halfW = o.wid * spread;
 
-      // S-shaped silhouette: the body swells right above the receptacle, pinches
-      // into a waist, then the tip rolls outward again into a wide lip -- fat
-      // base, narrow middle, open top
-      const belly = Math.sin(Math.PI * Math.pow(s, 0.6));
-      const lip = Math.pow(smoothstep(0.7, 1, s), 2);
-      const r = o.baseR + o.flare * belly * 0.6 + o.lip * lip;
+      // gentle S silhouette: the body swells above the receptacle, relaxes into
+      // a soft waist, then the rim opens outward again -- no hard step anywhere
+      const belly = Math.sin(Math.PI * Math.pow(s, 0.75));
+      const lip = Math.pow(smoothstep(0.65, 1, s), 1.5);
+      const r = o.baseR + o.flare * belly * 0.5 + o.lip * lip;
       const droop = o.droop * o.len * smoothstep(0.62, 1, s);
-      const z = o.z0 + o.len * Math.pow(s, 0.92) - droop;
+      const z = o.z0 + o.len * o.rise * Math.pow(s, 0.92) - droop;
 
       // wrapping the lateral offset around the axis cups the petal against
       // the bud instead of letting it stick out as a flat blade
@@ -159,8 +160,8 @@ export function buildRose(): RoseCloud {
           // every petal gets its own brightness, and it brightens toward the
           // rim: neighbouring shells never share the same value, so the bloom
           // reads as layered petals instead of one red silhouette
-          const petalVariation = 0.78 + 0.44 * (((o.group * 5) % 7) / 6);
-          const shade = 0.62 + 0.38 * (1 - smoothstep(0, 0.55, u));
+          const petalVariation = 0.68 + 0.62 * (((o.group * 5) % 7) / 6);
+          const shade = 0.5 + 0.5 * smoothstep(0, 0.6, u);
           value =
             petalVariation *
             shade *
@@ -182,11 +183,12 @@ export function buildRose(): RoseCloud {
       ang: i * GOLDEN_ANGLE + 0.35,
       baseR: 0.05 + 0.03 * open,
       flare: 0.2 + 0.2 * open,
-      lip: 0.16 + 0.34 * open,
-      len: 0.5 + 0.3 * open,
+      lip: 0.08 + 0.22 * open,
+      len: 0.6 + 0.22 * open,
       wid: 0.2 + 0.24 * open,
-      z0: 0.2 - 0.07 * open,
-      droop: 0.26 * open,
+      z0: 0.1 - 0.03 * open,
+      rise: 1,
+      droop: 0.16 * open,
       cup: 0.45,
       mat: 0,
       group: 1 + i,
@@ -216,18 +218,21 @@ export function buildRose(): RoseCloud {
     }
   }
 
-  // ---- sepals -------------------------------------------------------------
-  for (let i = 0; i < 5; i++) {
+  // ---- sepals: broad green leaves opening sideways under the hip ----------
+  const SEPALS = 5;
+  for (let i = 0; i < SEPALS; i++) {
+    const k = ((i * 3) % SEPALS) / (SEPALS - 1);
     petal({
-      ang: (i * Math.PI * 2) / 5 + 0.28,
-      baseR: 0.07,
-      flare: 0.1,
-      lip: 0.06,
-      len: 0.26,
-      wid: 0.08,
-      z0: -0.03,
-      droop: 0,
-      cup: 0.15,
+      ang: (i * Math.PI * 2) / SEPALS + 0.28,
+      baseR: 0.06,
+      flare: 0.14,
+      lip: 0.1 + 0.1 * k,
+      len: 0.26 + 0.12 * k,
+      wid: 0.1 + 0.06 * k,
+      z0: -0.05,
+      rise: 0.36,
+      droop: 0.1,
+      cup: 0.2,
       mat: 2,
       group: 30 + i,
     });
@@ -319,8 +324,8 @@ export function buildRose(): RoseCloud {
   };
 
   for (let i = 0; i < 3; i++) {
-    const [bx, by, bz] = stemAt(0.34 + i * 0.18);
-    leaf(bx, by, bz, i * GOLDEN_ANGLE + 0.6, 0.42, 0.1, 40 + i);
+    const [bx, by, bz] = stemAt(0.16 + i * 0.16);
+    leaf(bx, by, bz, i * GOLDEN_ANGLE + 0.6, 0.46, 0.11, 40 + i);
   }
 
   // ---- normalize ----------------------------------------------------------

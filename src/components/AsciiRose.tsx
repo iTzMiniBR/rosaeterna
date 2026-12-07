@@ -8,27 +8,27 @@ const RAMP = [".", ":", "-", "=", "+", "*", "o", "#", "@"];
 // Each level is a hue stop that spawns several variants, so the ramp covers
 // many distinct colors instead of a single brightness gradient.
 const PETAL_STOPS: [number, number, number][] = [
-  [350, 72, 9],
-  [353, 80, 17],
-  [356, 86, 26],
-  [359, 90, 36],
-  [3, 92, 47],
-  [6, 94, 58],
-  [0, 96, 70],
-  [344, 98, 82],
-  [336, 100, 94],
+  [350, 62, 4],
+  [352, 70, 9],
+  [354, 76, 15],
+  [356, 82, 21],
+  [358, 86, 28],
+  [1, 89, 35],
+  [358, 91, 43],
+  [355, 93, 51],
+  [352, 96, 60],
 ];
 
 const LEAF_STOPS: [number, number, number][] = [
-  [152, 46, 10],
-  [148, 52, 16],
-  [143, 57, 23],
-  [137, 62, 30],
-  [127, 67, 37],
-  [115, 72, 44],
-  [102, 77, 52],
-  [92, 82, 61],
-  [84, 86, 72],
+  [150, 50, 11],
+  [147, 56, 17],
+  [144, 62, 24],
+  [139, 68, 31],
+  [132, 73, 39],
+  [124, 78, 47],
+  [116, 82, 56],
+  [108, 86, 66],
+  [100, 90, 76],
 ];
 
 const VARIANTS = 5;
@@ -42,7 +42,7 @@ const buildRamp = (stops: [number, number, number][]): string[][] =>
   stops.map(([h, s, l]) =>
     Array.from({ length: VARIANTS }, (_, v) => {
       const t = v - (VARIANTS - 1) / 2;
-      return hsl(h + t * 9, s + t * 2, l + t * 4);
+      return hsl(h + t * 5, s + t * 2, l + t * 4);
     }),
   );
 
