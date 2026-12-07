@@ -92,8 +92,8 @@ const Index = () => {
           className="animate-pixel-in font-arial text-[0.75rem] leading-[1.7] tracking-[0.1em] text-[#ffe6f3]/85 sm:text-[0.9rem] md:text-[1rem]"
           style={{ animationDelay: "420ms", textShadow: "0 0 20px rgba(255, 70, 150, 0.28)" }}
         >
-          Uma rosa eterna, jamais secará
-          <span className="mt-1 block text-[#d8b4fe]">Assim como meu amor</span>
+          ---
+          <span className="mt-1 block text-[#d8b4fe]">---</span>
         </p>
       </footer>
 
@@ -123,7 +123,7 @@ const Index = () => {
               </div>
 
               <h2 className="mt-4 font-arial text-[1.35rem] font-normal leading-[1.25] tracking-[0.01em] text-[#23101b] sm:text-[1.7rem] md:text-[1.95rem]">
-                Uma rosa que nunca seca
+                ---
               </h2>
 
               <div aria-hidden className="mt-5 space-y-[3px]">

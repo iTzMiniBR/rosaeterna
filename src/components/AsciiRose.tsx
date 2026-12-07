@@ -8,15 +8,15 @@ const RAMP = [".", ":", "-", "=", "+", "*", "o", "#", "@"];
 // Each level is a hue stop that spawns several variants, so the ramp covers
 // many distinct colors instead of a single brightness gradient.
 const PETAL_STOPS: [number, number, number][] = [
-  [326, 80, 15],
-  [333, 83, 21],
-  [340, 86, 28],
-  [347, 88, 36],
-  [353, 90, 45],
-  [358, 92, 54],
-  [5, 92, 63],
-  [341, 95, 75],
-  [330, 100, 88],
+  [342, 82, 13],
+  [346, 85, 19],
+  [350, 88, 26],
+  [354, 90, 34],
+  [357, 91, 43],
+  [0, 92, 53],
+  [4, 92, 63],
+  [348, 95, 75],
+  [336, 100, 88],
 ];
 
 const LEAF_STOPS: [number, number, number][] = [
