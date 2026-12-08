@@ -1,7 +1,5 @@
-import { useEffect, useState } from "react";
 import AsciiRose from "@/components/AsciiRose";
-
-const CLICKS_NEEDED = 10;
+import PixelVerse from "@/components/PixelVerse";
 
 const DRIFT = [
   { char: "+", left: "8%", top: "72%", delay: "0s", duration: "22s", size: "text-xl" },
@@ -17,24 +15,6 @@ const DRIFT = [
 ];
 
 const Index = () => {
-  const [clicks, setClicks] = useState(0);
-  const [letterOpen, setLetterOpen] = useState(false);
-
-  const remaining = Math.max(0, CLICKS_NEEDED - clicks);
-
-  const handleTap = () => {
-    setClicks((current) => Math.min(CLICKS_NEEDED, current + 1));
-  };
-
-  useEffect(() => {
-    if (clicks >= CLICKS_NEEDED) setLetterOpen(true);
-  }, [clicks]);
-
-  const closeLetter = () => {
-    setLetterOpen(false);
-    setClicks(0);
-  };
-
   return (
     <main className="relative min-h-screen w-full overflow-hidden bg-[var(--ink)]">
       {/* drifting ascii dust */}
@@ -57,10 +37,7 @@ const Index = () => {
       </div>
 
       {/* the rose */}
-      <AsciiRose
-        onTap={handleTap}
-        className="rose-bloom absolute inset-0 h-full w-full animate-fade-in"
-      />
+      <AsciiRose className="rose-bloom absolute inset-0 h-full w-full animate-fade-in" />
 
       {/* soft edge falloff, printed under the type */}
       <div aria-hidden className="paper-grain pointer-events-none absolute inset-0" />
@@ -73,90 +50,12 @@ const Index = () => {
         }}
       />
 
-      {/* click counter — top centre */}
-      {clicks > 0 && !letterOpen && (
-        <div className="pointer-events-none absolute left-1/2 top-4 z-10 -translate-x-1/2">
-          <span
-            key={remaining}
-            className="animate-pop block font-arial text-[1.6rem] font-semibold leading-none text-[#ff9ec8] sm:text-[2rem]"
-            style={{ textShadow: "0 0 22px rgba(255, 70, 150, 0.55)" }}
-          >
-            {remaining}
-          </span>
+      {/* pixel verse — bottom centre */}
+      <footer className="pointer-events-none absolute bottom-6 left-1/2 z-10 w-full -translate-x-1/2 px-6 sm:bottom-9">
+        <div className="animate-pixel-in" style={{ animationDelay: "420ms" }}>
+          <PixelVerse />
         </div>
-      )}
-
-      {/* verse — bottom left */}
-      <footer className="pointer-events-none absolute bottom-6 left-4 flex max-w-[20rem] flex-col items-start gap-2 text-left sm:bottom-9 sm:left-8 md:bottom-12 md:left-12">
-        <p
-          className="animate-pixel-in font-arial text-[0.75rem] leading-[1.7] tracking-[0.1em] text-[#ffe6f3]/85 sm:text-[0.9rem] md:text-[1rem]"
-          style={{ animationDelay: "420ms", textShadow: "0 0 20px rgba(255, 70, 150, 0.28)" }}
-        >
-          Uma rosa eterna, jamais secará
-          <span className="mt-1 block text-[#d8b4fe]">Assim como meu amor</span>
-        </p>
       </footer>
-
-      {/* the letter */}
-      {letterOpen && (
-        <div className="fixed inset-0 z-30 flex items-center justify-center overflow-y-auto bg-[#0a0512]/72 px-4 py-6 backdrop-blur-[3px]">
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Carta"
-            className="animate-letter-in relative my-auto w-full max-w-[24rem] overflow-hidden rounded-[0.45rem] bg-[#fbf1f6] text-left shadow-[0_0_0_1px_rgba(42,13,31,0.14),0_40px_90px_-28px_rgba(10,3,18,0.85)] sm:max-w-[32rem] md:max-w-[38rem]"
-          >
-            <div aria-hidden className="h-[3px] w-full bg-[#c31a6f]" />
-            <div
-              aria-hidden
-              className="pointer-events-none absolute inset-[6px] top-[9px] border border-[#2a0d1f]/8"
-            />
-
-            <div className="px-6 pb-7 pt-6 sm:px-10 sm:pb-10 sm:pt-8 md:px-12 md:pb-11">
-              <div className="flex items-baseline justify-between gap-4">
-                <span className="font-arial text-[8px] uppercase tracking-[0.4em] text-[#a8145e] sm:text-[0.6rem]">
-                  carta para você
-                </span>
-                <span className="font-arial text-[8px] uppercase tracking-[0.3em] text-[#2a0d1f]/55 sm:text-[0.6rem]">
-                  nº {CLICKS_NEEDED}
-                </span>
-              </div>
-
-              <h2 className="mt-4 font-arial text-[1.35rem] font-normal leading-[1.25] tracking-[0.01em] text-[#23101b] sm:text-[1.7rem] md:text-[1.95rem]">
-                Uma rosa que nunca seca
-              </h2>
-
-              <div aria-hidden className="mt-5 space-y-[3px]">
-                <div className="h-px w-full bg-[#2a0d1f]/18" />
-                <div className="h-px w-full bg-[#2a0d1f]/8" />
-              </div>
-
-              <p className="mt-5 font-arial text-[0.84rem] leading-[1.9] text-[#3a1526] sm:text-[0.95rem] sm:leading-[2] md:text-[1rem]">
-                Se esta rosa jamais seca, é porque alguém continua tocando nela.
-                Dez toques bastaram para ela florescer outra vez — e é assim que
-                o meu amor se comporta: não murcha, não cansa, não vai embora.
-              </p>
-
-              <div className="mt-6 flex items-end justify-between gap-3">
-                <span className="font-arial text-[8px] uppercase tracking-[0.3em] text-[#2a0d1f]/40 sm:text-[0.6rem]">
-                  para sempre
-                </span>
-                <p className="font-arial text-[0.8rem] italic tracking-[0.02em] text-[#a8145e] sm:text-[0.9rem]">
-                  com amor
-                </p>
-              </div>
-
-              <button
-                type="button"
-                onClick={closeLetter}
-                className="mt-6 w-full rounded-[0.3rem] border border-[#c31a6f] bg-[#c31a6f] px-4 py-3 font-arial text-[9px] uppercase tracking-[0.34em] text-[#fff5fa] transition-colors hover:bg-[#a8145e] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c31a6f]/40 focus-visible:ring-offset-2 focus-visible:ring-offset-[#fbf1f6] sm:text-[0.65rem]"
-              >
-                guardar a carta
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </main>
   );
 };
