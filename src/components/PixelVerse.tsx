@@ -1,25 +1,3 @@
-const PALETTE: Record<string, string> = {
-  p: "#8f1550",
-  P: "#ff4f9e",
-  c: "#ffd0e6",
-  v: "#4f8f52",
-  g: "#78dc72",
-};
-
-const FLOWER = [
-  "....ppp....",
-  "...pPPPp...",
-  "..pPPPPPp..",
-  ".pPPPcPPPp.",
-  ".pPPcccPPp.",
-  ".pPPPcPPPp.",
-  "..pPPPPPp..",
-  "...pPPPp...",
-  ".....v.....",
-  "..g..v..g..",
-  "...ggvgg...",
-];
-
 /** decorative pixel rule: small blocks fading out, diamond in the middle */
 const RULE = [
   { w: 4, a: 0.2 },
@@ -30,26 +8,6 @@ const RULE = [
   { w: 5, a: 0.35 },
   { w: 4, a: 0.2 },
 ];
-
-const PixelFlower = () => (
-  <div
-    aria-hidden
-    className="grid"
-    style={{
-      gridTemplateColumns: "repeat(11, clamp(2.4px, 0.5vw, 4px))",
-      gridAutoRows: "clamp(2.4px, 0.5vw, 4px)",
-    }}
-  >
-    {FLOWER.map((row, r) =>
-      row.split("").map((key, c) => (
-        <span
-          key={`${r}-${c}`}
-          style={{ backgroundColor: PALETTE[key] ?? "transparent" }}
-        />
-      )),
-    )}
-  </div>
-);
 
 const PixelRule = () => (
   <div aria-hidden className="flex items-center gap-[4px]">
@@ -69,24 +27,24 @@ const PixelRule = () => (
 );
 
 const PixelVerse = () => (
-  <div className="flex flex-col items-start gap-3 sm:gap-4">
-    {/* the pixel bloom sits centred above the line */}
-    <div className="flex w-full flex-col items-center gap-2">
-      <PixelFlower />
-      <PixelRule />
-    </div>
+  <div className="flex flex-col items-start gap-2 sm:gap-3">
+    <PixelRule />
 
     <p
-      className="font-pixel text-[0.8rem] leading-[1.85] tracking-[0.04em] text-[#ffe6f3] sm:text-[1rem] md:text-[1.1rem]"
-      style={{ textShadow: "0 0 18px rgba(255, 60, 140, 0.45), 0 2px 0 rgba(10, 3, 18, 0.6)" }}
+      className="font-western text-[1.15rem] leading-[1.45] text-[#ffe6f3] sm:text-[1.45rem] md:text-[1.7rem]"
+      style={{
+        textShadow:
+          "0 0 20px rgba(255, 60, 140, 0.5), 0 2px 0 rgba(10, 3, 18, 0.55)",
+      }}
     >
       Uma <span className="text-[#ff5aa5]">flor</span> eterna,
-      <br className="sm:hidden" /> jamais secará.
+      <br />
+      que jamais secará;
+      <br />
+      <span className="text-[#d8b4fe]">em silêncio, além do tempo.</span>
     </p>
 
-    <div className="flex w-full justify-center">
-      <PixelRule />
-    </div>
+    <PixelRule />
   </div>
 );
 
