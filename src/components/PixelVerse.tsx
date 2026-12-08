@@ -22,13 +22,13 @@ const FLOWER = [
 
 /** decorative pixel rule: small blocks fading out, diamond in the middle */
 const RULE = [
-  { w: 3, a: 0.2 },
-  { w: 4, a: 0.35 },
-  { w: 5, a: 0.55 },
-  { w: 7, a: 0.9 },
-  { w: 5, a: 0.55 },
-  { w: 4, a: 0.35 },
-  { w: 3, a: 0.2 },
+  { w: 4, a: 0.2 },
+  { w: 5, a: 0.35 },
+  { w: 6, a: 0.55 },
+  { w: 9, a: 0.9 },
+  { w: 6, a: 0.55 },
+  { w: 5, a: 0.35 },
+  { w: 4, a: 0.2 },
 ];
 
 const PixelFlower = () => (
@@ -36,8 +36,8 @@ const PixelFlower = () => (
     aria-hidden
     className="grid"
     style={{
-      gridTemplateColumns: "repeat(11, clamp(2px, 0.42vw, 3.5px))",
-      gridAutoRows: "clamp(2px, 0.42vw, 3.5px)",
+      gridTemplateColumns: "repeat(11, clamp(2.4px, 0.5vw, 4px))",
+      gridAutoRows: "clamp(2.4px, 0.5vw, 4px)",
     }}
   >
     {FLOWER.map((row, r) =>
@@ -59,7 +59,7 @@ const PixelRule = () => (
         className="block"
         style={{
           width: block.w,
-          height: i === 3 ? 7 : block.w,
+          height: i === 3 ? 9 : block.w,
           backgroundColor: i === 3 ? "#ffd0e6" : "#ff9ec8",
           opacity: block.a,
         }}
@@ -69,20 +69,24 @@ const PixelRule = () => (
 );
 
 const PixelVerse = () => (
-  <div className="flex flex-col items-start gap-3 text-left sm:gap-4">
-    <PixelFlower />
-
-    <PixelRule />
+  <div className="flex flex-col items-start gap-3 sm:gap-4">
+    {/* the pixel bloom sits centred above the line */}
+    <div className="flex w-full flex-col items-center gap-2">
+      <PixelFlower />
+      <PixelRule />
+    </div>
 
     <p
-      className="font-pixel text-[0.6rem] leading-[1.9] tracking-[0.05em] text-[#ffe6f3] sm:text-[0.82rem] md:text-[0.95rem]"
+      className="font-pixel text-[0.8rem] leading-[1.85] tracking-[0.04em] text-[#ffe6f3] sm:text-[1rem] md:text-[1.1rem]"
       style={{ textShadow: "0 0 18px rgba(255, 60, 140, 0.45), 0 2px 0 rgba(10, 3, 18, 0.6)" }}
     >
       Uma <span className="text-[#ff5aa5]">flor</span> eterna,
       <br className="sm:hidden" /> jamais secará.
     </p>
 
-    <PixelRule />
+    <div className="flex w-full justify-center">
+      <PixelRule />
+    </div>
   </div>
 );
 
