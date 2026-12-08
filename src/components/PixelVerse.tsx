@@ -31,7 +31,7 @@ const PixelVerse = () => (
     <PixelRule />
 
     <p
-      className="font-western text-[1.15rem] leading-[1.45] text-[#ffe6f3] sm:text-[1.45rem] md:text-[1.7rem]"
+      className="font-script text-[1.2rem] leading-[1.5] text-[#ffe6f3] sm:text-[1.5rem] md:text-[1.8rem]"
       style={{
         textShadow:
           "0 0 20px rgba(255, 60, 140, 0.5), 0 2px 0 rgba(10, 3, 18, 0.55)",
