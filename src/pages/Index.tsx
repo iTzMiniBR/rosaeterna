@@ -51,7 +51,7 @@ const Index = () => {
       />
 
       {/* pixel verse — bottom centre */}
-      <footer className="pointer-events-none absolute bottom-6 left-1/2 z-10 w-full -translate-x-1/2 px-6 sm:bottom-9">
+      <footer className="pointer-events-none absolute bottom-6 left-4 z-10 max-w-[20rem] sm:bottom-9 sm:left-8 md:bottom-12 md:left-12">
         <div className="animate-pixel-in" style={{ animationDelay: "420ms" }}>
           <PixelVerse />
         </div>

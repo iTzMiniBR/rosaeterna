@@ -69,7 +69,7 @@ const PixelRule = () => (
 );
 
 const PixelVerse = () => (
-  <div className="flex flex-col items-center gap-3 text-center sm:gap-4">
+  <div className="flex flex-col items-start gap-3 text-left sm:gap-4">
     <PixelFlower />
 
     <PixelRule />
