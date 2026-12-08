@@ -1,5 +1,8 @@
+import { useEffect, useRef, useState } from "react";
+import { Volume2, VolumeX } from "lucide-react";
 import AsciiRose from "@/components/AsciiRose";
 import PixelVerse from "@/components/PixelVerse";
+import { audioEngine } from "@/lib/audio";
 
 const DRIFT = [
   { char: "+", left: "8%", top: "72%", delay: "0s", duration: "22s", size: "text-xl" },
@@ -15,29 +18,74 @@ const DRIFT = [
 ];
 
 const Index = () => {
+  const [muted, setMuted] = useState(false);
+  const driftRefs = useRef<(HTMLSpanElement | null)[]>([]);
+
+  // the soundtrack starts on load; if the browser blocks autoplay the engine
+  // retries on the first gesture
+  useEffect(() => {
+    void audioEngine.start();
+  }, []);
+
+  // the background glyphs lean with the music, like dust caught in the wind
+  useEffect(() => {
+    let raf = 0;
+    const tick = () => {
+      const music = audioEngine.read();
+      const push = music.level * 16 + music.bass * 12;
+      for (let i = 0; i < driftRefs.current.length; i++) {
+        const el = driftRefs.current[i];
+        if (!el) continue;
+        const sway = Math.sin(i * 1.7 + music.mid * 2);
+        const lift = Math.cos(i * 1.3 + music.air * 2);
+        el.style.transform = `translate3d(${(sway * push).toFixed(2)}px, ${(
+          -lift *
+          push *
+          0.8
+        ).toFixed(2)}px, 0)`;
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, []);
+
   return (
     <main className="relative min-h-screen w-full overflow-hidden bg-[var(--ink)]">
-      {/* drifting ascii dust */}
+      {/* drifting ascii dust, nudged by the soundtrack */}
       <div aria-hidden className="pointer-events-none absolute inset-0">
         {DRIFT.map((d, i) => (
           <span
             key={i}
-            className={`absolute animate-drift font-mono ${d.size} select-none text-[var(--blush)]`}
+            ref={(node) => {
+              driftRefs.current[i] = node;
+            }}
+            className="absolute"
             style={{
               left: d.left,
               top: d.top,
-              animationDelay: d.delay,
-              animationDuration: d.duration,
-              opacity: 0.35,
+              willChange: "transform",
             }}
           >
-            {d.char}
+            <span
+              className={`block animate-drift font-mono ${d.size} select-none text-[var(--blush)]`}
+              style={{
+                animationDelay: d.delay,
+                animationDuration: d.duration,
+                opacity: 0.35,
+              }}
+            >
+              {d.char}
+            </span>
           </span>
         ))}
       </div>
 
       {/* the rose */}
-      <AsciiRose className="rose-bloom absolute inset-0 h-full w-full animate-fade-in" />
+      <AsciiRose
+        onTap={() => audioEngine.chime()}
+        className="rose-bloom absolute inset-0 h-full w-full animate-fade-in"
+      />
 
       {/* soft edge falloff, printed under the type */}
       <div aria-hidden className="paper-grain pointer-events-none absolute inset-0" />
@@ -50,12 +98,23 @@ const Index = () => {
         }}
       />
 
-      {/* pixel verse — bottom centre */}
+      {/* pixel verse — bottom left */}
       <footer className="pointer-events-none absolute bottom-6 left-4 z-10 max-w-[20rem] sm:bottom-9 sm:left-8 md:bottom-12 md:left-12">
         <div className="animate-pixel-in" style={{ animationDelay: "420ms" }}>
           <PixelVerse />
         </div>
       </footer>
+
+      {/* sound toggle */}
+      <button
+        type="button"
+        aria-label={muted ? "Ligar som" : "Desligar som"}
+        aria-pressed={!muted}
+        onClick={() => setMuted(audioEngine.toggleMuted())}
+        className="absolute bottom-5 right-4 z-20 grid h-9 w-9 place-items-center border border-[#ff9ec8]/30 bg-[#150a24]/70 text-[#ffc2df] transition-colors hover:border-[#ff9ec8]/60 hover:text-[#ffe6f3] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff9ec8]/50 sm:bottom-8 sm:right-8"
+      >
+        {muted ? <VolumeX size={16} /> : <Volume2 size={16} />}
+      </button>
     </main>
   );
 };

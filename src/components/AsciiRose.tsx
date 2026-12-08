@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { buildRose } from "@/lib/rose";
 import { buildHeartSprite } from "@/lib/asciiHeart";
+import { audioEngine } from "@/lib/audio";
 
 const RAMP = [".", ":", "-", "=", "+", "*", "o", "#", "@"];
 
@@ -202,6 +203,8 @@ const AsciiRose = ({ className, onTap }: AsciiRoseProps) => {
     // once per point, which removes ~60k trig calls every frame
     const windSin = new Float32Array(GROUP_COUNT);
     const windCos = new Float32Array(GROUP_COUNT);
+    // wind clock: it advances faster on busy passages, slower on quiet ones
+    let windTime = 0;
 
     // hearts are pre-rendered once per color: drawing a cached sprite keeps the
     // burst smooth instead of rebuilding 40 glyphs and a gradient every frame
@@ -576,10 +579,17 @@ const AsciiRose = ({ className, onTap }: AsciiRoseProps) => {
         resize();
       }
 
+      // ---- soundtrack → wind ------------------------------------------------
+      // the piano drives the breeze: quiet passages barely stir the petals,
+      // loud ones push them and speed the wave up
+      const music = audioEngine.read();
+      const gust = 0.5 + music.level * 2.8 + music.bass * 1.8;
+      windTime += dt * WIND_SPEED * (0.65 + music.mid * 1.2 + music.air * 0.9);
+
       for (let g = 0; g < GROUP_COUNT; g++) {
         const phase = groupPhase[g];
-        windSin[g] = Math.sin(elapsed * WIND_SPEED + phase);
-        windCos[g] = Math.cos(elapsed * WIND_SPEED * 0.78 + phase * 1.4);
+        windSin[g] = Math.sin(windTime + phase) * gust;
+        windCos[g] = Math.cos(windTime * 0.78 + phase * 1.4) * gust;
       }
 
       if (dragging) {
@@ -632,14 +642,16 @@ const AsciiRose = ({ className, onTap }: AsciiRoseProps) => {
 
       // the previous frame's occupancy grid is still intact here, so it doubles
       // as a mask that keeps background dust from showing through the flower.
+      // the particles ride the same breeze as the petals
+      const driftSpeed = 1 + music.level * 2.4 + music.bass * 1.1;
       // ---- background dust ------------------------------------------------
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       for (let i = 0; i < dust.length; i++) {
         const d = dust[i];
-        d.phase += dt * d.freq;
-        d.x += d.vx * dt;
-        d.y += d.vy * dt;
+        d.phase += dt * d.freq * (1 + music.air * 2.2);
+        d.x += d.vx * dt * driftSpeed;
+        d.y += d.vy * dt * driftSpeed;
         if (d.y < -14) {
           d.y = height + 14;
           d.x = Math.random() * width;
@@ -659,9 +671,9 @@ const AsciiRose = ({ className, onTap }: AsciiRoseProps) => {
       // ---- soft white motes ------------------------------------------------
       for (let i = 0; i < motes.length; i++) {
         const m = motes[i];
-        m.phase += dt * m.freq;
-        m.x += m.vx * dt;
-        m.y += m.vy * dt;
+        m.phase += dt * m.freq * (1 + music.air * 2);
+        m.x += m.vx * dt * driftSpeed;
+        m.y += m.vy * dt * driftSpeed;
         if (m.y < -18) {
           m.y = height + 18;
           m.x = Math.random() * width;
