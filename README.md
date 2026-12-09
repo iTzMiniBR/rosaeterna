@@ -1,1 +1,1 @@
-# Rosa Eterna
+# Welcome to your Dyad app
