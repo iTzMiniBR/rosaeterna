@@ -4,7 +4,7 @@ import react from "@vitejs/plugin-react-swc";
 import path from "path";
 
 export default defineConfig(({ command }) => ({
-  base: command === "build" ? "/RosaEterna/" : "/",
+  base: command === "build" ? "/rosaeterna/" : "/",
   server: {
     host: "::",
     port: 8080,
